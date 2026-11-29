@@ -6,6 +6,8 @@ The single source for how the work is done - ownership, Git, checkpoint, hand-ov
 
 A **wave** (`wave_NN`) is a set of Talend jobs migrated together and delivered as one migration PR. How jobs are grouped is a planning choice, recorded in each wave's `spec.md` (`## Why these jobs are one wave`): by job pattern (same flow, so one set of notebooks serves them all), by dependencies (jobs that feed each other, cut over together), by source system, by business domain, or by any other rule. Each wave has one owner and one set of notebooks; a job belongs to exactly one wave.
 
+Waves come from **discovery** - the estate-level phase before any wave (the `talend-migration-discovery` skill). Its approved `migration/discovery/wave_plan.yml` is a DAG of waves: each wave's jobs, grouping rule and `depends_on`. A wave starts - its folder is created - when it is in the approved plan and every wave it depends on is done; its `progress/jobs.csv` lists exactly the plan's jobs. The plan's format and rules are in that skill's `references/discovery-contract.md`; changing an approved plan makes it `proposed` until a person approves it again. `wave_01` is the reference wave and predates the plan.
+
 ## Wave folder
 
 Everything about one wave except its notebooks, job YAMLs and tests lives in `migration/wave_NN/`:
@@ -113,6 +115,7 @@ Each wave has exactly one owner (see `migration/wave_NN/progress/jobs.csv`). The
 | `migration/wave_NN/**` | wave owner |
 | `tests/waves/wave_NN/**` | wave owner |
 | Toolkit: `.claude/skills/*/SKILL.md`, skill `references/` except `conventions.md`, skill `scripts/**`, `tests/unit/scripts/**` | shared, but a wave branch may change them for its wave ([Branch-local toolkit](#branch-local-toolkit)) - platform owner reviews |
+| `migration/discovery/**` (inventory, dependencies, wave plan) | shared - changed on a `shared/discovery/...` branch; the plan is approved by a person |
 | Acceptance criteria and shared defaults: `references/conventions.md`, `src/operators/**`, `tests/unit/operators/**`, `tests/static/**`, `tests/conftest.py`, `tests/project.py`, `pytest.ini`, `databricks.yml`, `notebooks/validate_wave`, `AGENTS.md`, `CLAUDE.md`, `.gitignore`, `.github/**` | shared - changed only on a shared branch, with separate approval |
 
 Shared changes go in their own small `shared/<topic>/...` branch and PR, separate from wave work (see PRs below), and need a unit-style test or a dev run. Adding a new function is fine; changing an existing signature needs every wave owner's sign-off.

@@ -106,9 +106,9 @@ WAVE_DIRS = wave_dirs()
 
 
 def test_migration_folder_only_holds_waves():
-    """migration/ holds inventory.csv and wave_NN/ folders only (catches typos and the old waves/ layer)."""
-    stray = sorted(p.name for p in MIGRATION.iterdir() if p.is_dir() and not WAVE_RX.match(p.name))
-    assert not stray, f"unexpected folders in migration/: {stray} (wave folders are migration/wave_NN/)"
+    """migration/ holds discovery/ and wave_NN/ folders only (catches typos and the old waves/ layer)."""
+    stray = sorted(p.name for p in MIGRATION.iterdir() if p.is_dir() and not WAVE_RX.match(p.name) and p.name != "discovery")
+    assert not stray, f"unexpected folders in migration/: {stray} (migration/discovery/ and migration/wave_NN/ only)"
 
 
 @pytest.mark.parametrize("folder", WAVE_DIRS, ids=lambda p: p.name)
