@@ -12,7 +12,8 @@ REQUIRED = {"wave", "branch", "depends_on", "prs", "step", "updated", "done", "n
 FIELDS = REQUIRED | {"blocked_on", "notes"}
 RETRY_LIMIT_PREFIX = "retry limit reached"
 # Usage an agent session reports (conventions, Cost and performance); numbers may be null if the harness doesn't say.
-USAGE_FIELDS = {"started", "duration_min", "input_tokens", "output_tokens", "cost_usd"}
+USAGE_COUNTS = ("input_tokens", "output_tokens", "cache_read_input_tokens", "cache_creation_input_tokens", "cost_usd")
+USAGE_FIELDS = {"started", "duration_min", *USAGE_COUNTS}
 # Session ids are kept so a later session can be resumed (claude --resume) or forked (omnigent run --fork).
 SESSION_IDS = ("omnigent_session_id", "claude_session_id")
 SESSION_REQUIRED = {*SESSION_IDS, "harness", "by", "at", "summary"}
@@ -41,7 +42,7 @@ def _usage_problems(i, s, folder) -> list:
     if isinstance(dur, bool) or not isinstance(dur, (int, float)) or dur < 0:
         problems.append(f"entry {i}: usage.duration_min must be minutes (a number >= 0), got {dur!r}")
     unknown = []
-    for k in ("input_tokens", "output_tokens", "cost_usd"):
+    for k in USAGE_COUNTS:
         v = usage.get(k)
         if v is None:
             unknown.append(k)
@@ -49,6 +50,11 @@ def _usage_problems(i, s, folder) -> list:
             problems.append(f"entry {i}: usage.{k} must be a number >= 0 or null, got {v!r}")
     if unknown:
         warn(f"{folder.name} sessions entry {i}: usage {unknown} unknown - fill them in from Omnigent if you can")
+    used = [usage.get(k) for k in ("input_tokens", "cache_creation_input_tokens")]
+    if (s.get("harness") == "claude-code" and usage.get("cache_read_input_tokens") == 0
+            and any(isinstance(v, (int, float)) and v > 0 for v in used)):
+        warn(f"{folder.name} sessions entry {i}: no prompt-cache reads - caching is probably off "
+             f"(DISABLE_PROMPT_CACHING set, or a prefix that changes every turn); conventions, Cost and performance")
     return problems
 
 

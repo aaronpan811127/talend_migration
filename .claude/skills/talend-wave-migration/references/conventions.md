@@ -90,10 +90,13 @@ Every agent session reports what it used, in the `usage` of its `sessions` entry
 | --- | --- |
 | `started` | UTC time the session started (`YYYY-MM-DDTHH:MMZ`) - note it when you begin the resume procedure |
 | `duration_min` | minutes from `started` to the hand-over (`at`) |
-| `input_tokens`, `output_tokens` | token counts, if your harness reports them; else `null` |
+| `input_tokens`, `output_tokens` | token counts, if your harness reports them; else `null`. `input_tokens` is the uncached input only |
+| `cache_read_input_tokens`, `cache_creation_input_tokens` | prompt-cache tokens read and written, as the harness and Omnigent report them; else `null` |
 | `cost_usd` | the session's cost, if your harness reports it (Claude Code reports a session total); else `null` |
 
 `sys_session_get_info` doesn't return token or cost totals; Omnigent shows them for each session, so a person can fill in a `null` later. Missing values show as a warning, not a failure.
+
+**Prompt caching** keeps long sessions cheap: it needs a client that marks the cacheable prefix (Claude Code does unless `DISABLE_PROMPT_CACHING` is set - never set it) and a stable prefix (keep `AGENTS.md`, the skills and `prompt.md` free of per-run values). Cache hit rate = `cache_read_input_tokens` / (`input_tokens` + `cache_read_input_tokens` + `cache_creation_input_tokens`). A `claude-code` session with input tokens but no cache reads gets a test warning - caching is probably off; check the sandbox environment and the endpoint.
 
 Job performance: each validation result records the dev run's duration ([talend-migration-validation](../../talend-migration-validation/SKILL.md), Record the result). The migration PR reports the wave's totals - sessions, duration, tokens, cost - and the run durations (`.github/pull_request_template.md`, Cost and performance).
 
@@ -152,7 +155,7 @@ Each session works in a clone that only it uses - in an Omnigent sandbox, e.g. `
 | `blocked_on` | optional: `needs_input` components or other blockers (including `retry limit reached: ...`) |
 | `attempts` | consecutive Phase 2 sessions without progress, `0` or more ([Retry limit](#retry-limit)) |
 | `max_attempts` | the wave's retry limit, set in Phase 1, default `3` |
-| `sessions` | one entry per session that worked on the wave, oldest first, appended at hand-over - the ids let a later session be resumed or forked ([Resuming a previous session](#resuming-a-previous-session)): `omnigent_session_id` (from `sys_session_get_info`, `null` outside Omnigent), `claude_session_id` (the Claude Code session id, `null` for other harnesses), `harness` (`claude-code`, `codex`, `cursor`, `genie-code`, `manual`, ...), optional `host` (host or sandbox it ran on), `by` (person or session name), `at` (UTC hand-over time), `summary` (one line), optional `url` (link to the session in `<workspace-url>/omnigent`), and for agent sessions `usage` (`started`, `duration_min`, `input_tokens`, `output_tokens`, `cost_usd` - [Cost and performance](#cost-and-performance)) |
+| `sessions` | one entry per session that worked on the wave, oldest first, appended at hand-over - the ids let a later session be resumed or forked ([Resuming a previous session](#resuming-a-previous-session)): `omnigent_session_id` (from `sys_session_get_info`, `null` outside Omnigent), `claude_session_id` (the Claude Code session id, `null` for other harnesses), `harness` (`claude-code`, `codex`, `cursor`, `genie-code`, `manual`, ...), optional `host` (host or sandbox it ran on), `by` (person or session name), `at` (UTC hand-over time), `summary` (one line), optional `url` (link to the session in `<workspace-url>/omnigent`), and for agent sessions `usage` (`started`, `duration_min`, `input_tokens`, `output_tokens`, `cache_read_input_tokens`, `cache_creation_input_tokens`, `cost_usd` - [Cost and performance](#cost-and-performance)) |
 | `notes` | optional free text |
 
 No tooling is needed for the checkpoint: edit the YAML and commit it with the work (`wave_NN: checkpoint - <step>`). `tests/static/test_checkpoint.py` checks the fields, that `branch` and `depends_on` match the branch you're on and the shared branch merged into it, that `step` agrees with `jobs.csv`, that PRs are recorded from `pr_review` on, that `sessions` entries are complete and in time order, and warns when a `needs_input` component is missing from `blocked_on`.
@@ -193,6 +196,8 @@ A new session gets nothing from earlier sessions except what was pushed. It neve
        duration_min: <minutes>
        input_tokens: <number or null>
        output_tokens: <number or null>
+       cache_read_input_tokens: <number or null>
+       cache_creation_input_tokens: <number or null>
        cost_usd: <number or null>
    ```
 3. Add any decision you made or were given to `## Decisions`, and anything you learned to `learnings/learnings.md` ([Learnings](#learnings)).
