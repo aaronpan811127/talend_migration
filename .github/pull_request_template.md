@@ -23,6 +23,7 @@
 - [ ] Dev run URLs (if deployed):
 - [ ] Reconciliation results (`migration/wave_NN/validation/results.md`), if validated
 - [ ] Shared PR: unit tests for changed operators; every wave owner whose files it touches has approved
+- [ ] Shared PR changing skills, conventions or AGENTS.md: tried in a fresh session that didn't write the change (conventions, Instruction changes) - session id and what it showed:
 
 ## Cost and performance
 

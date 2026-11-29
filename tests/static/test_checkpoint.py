@@ -6,7 +6,7 @@ import re
 
 import pytest
 
-from project import CHECKPOINT, COMPONENTS, MAIN, STEPS, current_branch, inventory_rows, load_yaml, parse_branch, wave_dirs, shared_base, warn
+from project import CHECKPOINT, COMPONENTS, MAIN, STEPS, current_branch, git, inventory_rows, load_yaml, parse_branch, wave_dirs, shared_base, warn
 
 REQUIRED = {"wave", "branch", "depends_on", "prs", "step", "updated", "done", "next", "sessions", "attempts", "max_attempts"}
 FIELDS = REQUIRED | {"blocked_on", "notes"}
@@ -17,10 +17,25 @@ USAGE_FIELDS = {"started", "duration_min", *USAGE_COUNTS}
 # Session ids are kept so a later session can be resumed (claude --resume) or forked (omnigent run --fork).
 SESSION_IDS = ("omnigent_session_id", "claude_session_id")
 SESSION_REQUIRED = {*SESSION_IDS, "harness", "by", "at", "summary"}
-SESSION_FIELDS = SESSION_REQUIRED | {"host", "url", "usage"}
+SESSION_FIELDS = SESSION_REQUIRED | {"host", "url", "usage", "instructions"}
+# The instruction commit a session ran on (conventions, Instruction changes): an abbreviated or full git sha.
+SHA_RX = re.compile(r"^[0-9a-f]{7,40}$")
 NO_ID_HARNESSES = {"genie-code", "manual"}  # sessions with nothing to resume
 TIME_FMT = "%Y-%m-%dT%H:%MZ"
 PR_RX = re.compile(r"^(#?\d+|https://github\.com/[^/\s]+/[^/\s]+/pull/\d+)$")
+
+
+def _instructions_problems(i, s, folder) -> list:
+    """An agent session records the instruction commit it ran on; an unknown commit only warns (unpushed branch)."""
+    sha = s.get("instructions")
+    if sha is None:
+        return [f"entry {i}: agent sessions record instructions - the instruction commit they ran on "
+                f"(git log -1 --format=%h -- .claude/skills AGENTS.md CLAUDE.md; conventions, Instruction changes)"]
+    if not SHA_RX.match(str(sha)):
+        return [f"entry {i}: instructions must be a git commit sha (7-40 hex characters), got {sha!r}"]
+    if git("rev-parse", "--verify", "--quiet", f"{sha}^{{commit}}") is None:
+        warn(f"{folder.name} sessions entry {i}: instructions commit {sha} is not in this clone (fetch, or an unpushed branch?)")
+    return []
 
 
 def _usage_problems(i, s, folder) -> list:
@@ -149,6 +164,7 @@ class TestCheckpoint:
                 warn(f"{folder.name} sessions entry {i}: claude_session_id without host - claude --resume only works there")
             if harness and harness not in NO_ID_HARNESSES:
                 problems += _usage_problems(i, s, folder)
+                problems += _instructions_problems(i, s, folder)
             if s.get("url") and not str(s["url"]).startswith("https://"):
                 problems.append(f"entry {i}: url must be an https link to the session")
             try:

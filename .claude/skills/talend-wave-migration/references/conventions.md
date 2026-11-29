@@ -157,7 +157,7 @@ Each session works in a clone that only it uses - in an Omnigent sandbox, e.g. `
 | `blocked_on` | optional: `needs_input` components or other blockers (including `retry limit reached: ...`) |
 | `attempts` | consecutive Phase 2 sessions without progress, `0` or more ([Retry limit](#retry-limit)) |
 | `max_attempts` | the wave's retry limit, set in Phase 1, default `3` |
-| `sessions` | one entry per session that worked on the wave, oldest first, appended at hand-over - the ids let a later session be resumed or forked ([Resuming a previous session](#resuming-a-previous-session)): `omnigent_session_id` (from `sys_session_get_info`, `null` outside Omnigent), `claude_session_id` (the Claude Code session id, `null` for other harnesses), `harness` (`claude-code`, `codex`, `cursor`, `genie-code`, `manual`, ...), optional `host` (host or sandbox it ran on), `by` (person or session name), `at` (UTC hand-over time), `summary` (one line), optional `url` (link to the session in `<workspace-url>/omnigent`), and for agent sessions `usage` (`started`, `duration_min`, `input_tokens`, `output_tokens`, `cache_read_input_tokens`, `cache_creation_input_tokens`, `cost_usd` - [Cost and performance](#cost-and-performance)) |
+| `sessions` | one entry per session that worked on the wave, oldest first, appended at hand-over - the ids let a later session be resumed or forked ([Resuming a previous session](#resuming-a-previous-session)): `omnigent_session_id` (from `sys_session_get_info`, `null` outside Omnigent), `claude_session_id` (the Claude Code session id, `null` for other harnesses), `harness` (`claude-code`, `codex`, `cursor`, `genie-code`, `manual`, ...), optional `host` (host or sandbox it ran on), `by` (person or session name), `at` (UTC hand-over time), `summary` (one line), optional `url` (link to the session in `<workspace-url>/omnigent`), `instructions` (the instruction commit the session ran on - [Instruction changes](#instruction-changes); required for agent sessions), and for agent sessions `usage` (`started`, `duration_min`, `input_tokens`, `output_tokens`, `cache_read_input_tokens`, `cache_creation_input_tokens`, `cost_usd` - [Cost and performance](#cost-and-performance)) |
 | `notes` | optional free text |
 
 No tooling is needed for the checkpoint: edit the YAML and commit it with the work (`wave_NN: checkpoint - <step>`). `tests/static/test_checkpoint.py` checks the fields, that `branch` and `depends_on` match the branch you're on and the shared branch merged into it, that `step` agrees with `jobs.csv`, that PRs are recorded from `pr_review` on, that `sessions` entries are complete and in time order, and warns when a `needs_input` component is missing from `blocked_on`.
@@ -173,7 +173,7 @@ A new session gets nothing from earlier sessions except what was pushed. It neve
 **Resume (start of every session),** in this order, before changing anything:
 
 1. `git fetch origin`; find the wave's open branch (see Branches); `git switch` to it and `git pull`.
-2. `migration/wave_NN/progress/checkpoint.yml`: `step`, `next`, `blocked_on`, `attempts`, and the last `sessions` entries. If `attempts` has reached `max_attempts`, stop and report - don't work on the wave ([Retry limit](#retry-limit)). Note the UTC time now as your `usage.started`.
+2. `migration/wave_NN/progress/checkpoint.yml`: `step`, `next`, `blocked_on`, `attempts`, and the last `sessions` entries. If `attempts` has reached `max_attempts`, stop and report - don't work on the wave ([Retry limit](#retry-limit)). Note the UTC time now as your `usage.started`, and the instruction commit as your `instructions` ([Instruction changes](#instruction-changes)). If the last entry's `instructions` differs, list the instruction files changed since (`git diff --name-only <theirs>..<yours> -- .claude/skills AGENTS.md CLAUDE.md`) in your summary - earlier work may follow older rules.
 3. `git log --oneline origin/main..HEAD` - what earlier sessions changed (plus any shared commits merged in from `depends_on`).
 4. `decisions/decisions.md` and `decisions/open_questions.md`, then `spec.md` and `learnings/learnings.md`.
 5. `progress/components.yml`: every `needs_input` and `deferred` item.
@@ -193,6 +193,7 @@ A new session gets nothing from earlier sessions except what was pushed. It neve
      by: <session name or person>
      at: <UTC now, YYYY-MM-DDTHH:MMZ>
      summary: <one line: what this session did and where it stopped>
+     instructions: <instruction commit you last (re)read: git log -1 --format=%h -- .claude/skills AGENTS.md CLAUDE.md>
      usage:                  # agent sessions (Cost and performance); unknown values: null
        started: <UTC time the session started>
        duration_min: <minutes>
@@ -251,8 +252,17 @@ Rules:
 * Commit small; stage only the files that belong on the branch (never `git add -A` blindly); run `pytest tests/static tests/waves/wave_NN` before every push.
 * Pull before you start and push before you stop, so the next session sees your work.
 * Push only your wave's branches (and their shared branch). No force-push, no rebasing pushed commits, no deleting branches. Agents create PRs but never approve or merge them.
-* Staying current: `git fetch origin && git merge origin/main` (and merge the shared branch in again after it changes). Resolve conflicts in your wave's files; stop and report conflicts in shared files you didn't change.
+* Staying current: `git fetch origin && git merge origin/main` (and merge the shared branch in again after it changes). If the merge changed instruction files, reread them before continuing ([Instruction changes](#instruction-changes)). Resolve conflicts in your wave's files; stop and report conflicts in shared files you didn't change.
 * Creating PRs from a sandbox needs the `gh` CLI (or the GitHub API) with GitHub credentials provided by the session - never stored in the repo. Without them, push what you can and report the branch names and compare links: `https://github.com/aaronpan811127/talend_migration/compare/main...<branch>?expand=1`.
+
+### Instruction changes
+
+A session works from the instructions it loaded - `AGENTS.md` / `CLAUDE.md` at the start, the skills and their references when it read them. Changing those files doesn't change a running session: it keeps working from the copy in its context. The wave folder (`prompt.md`, `decisions/`, `progress/`) is different: that is data, read again each time it's needed.
+
+* **Record what you ran on.** At the start, note the instruction commit, `git log -1 --format=%h -- .claude/skills AGENTS.md CLAUDE.md`, and put it in your `sessions` entry as `instructions`.
+* **Reread after a change.** After every `git pull` or `git merge origin/main`, run `git diff --name-only <instructions>..HEAD -- .claude/skills AGENTS.md CLAUDE.md`. If it lists files, reread them from the files before you continue - not from memory - and update `instructions`. Genie Code: read the skill file again. Claude Code: read the files again; `CLAUDE.md` / `AGENTS.md` are only loaded at session start.
+* **Important changes need a fresh session.** If the change alters the phases, the gate, Git or hand-over rules, or anything you have already acted on, don't continue on a mix of old and new instructions: finish or park the current step, hand over with `next` saying why, and let a fresh session continue from the checkpoint.
+* **Test skill changes in a fresh session.** A shared PR that changes the skills, the conventions or `AGENTS.md` is tried in a new session that didn't write it - for example the resume procedure on a wave, or one step on a scratch copy - and the PR records that session and what it showed. The session that wrote a change knows what it meant, so it can't tell whether the text alone gets it across.
 
 ### Deploying
 

@@ -40,6 +40,7 @@ Reusable helpers in `scripts/` (rules: [Reusable scripts](references/conventions
   * Phase 1: ask the user before creating a branch, committing or pushing. Phase 2: commit and push as in the conventions without asking, and list what you committed in your summary.
   * Genie Code can't reach GitHub: ask the user to paste PR comments during the resume.
   * Your `sessions` entry has `harness: genie-code`, `omnigent_session_id: null`, `claude_session_id: null`, `by: <user's email>`.
+* Note the instruction commit you start on, and after any pull or merge that changes the skills or `AGENTS.md`, read them again from the files - an edited skill doesn't reach you otherwise; for important changes, hand over to a fresh session ([Instruction changes](references/conventions.md#instruction-changes)).
 * Keep [the checkpoint](references/conventions.md#checkpoint) current after every step below, and record what the user decides in [Decisions](references/conventions.md#decisions).
 
 ## Step 1 - Read the Talend exports

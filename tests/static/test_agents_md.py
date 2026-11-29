@@ -97,7 +97,8 @@ def test_skill_links_stay_inside_skills():
 LINK_RX = re.compile(r"conventions\.md#([A-Za-z0-9_-]+)")
 ENTRY_POINTS = [SKILLS / "talend-wave-migration" / "SKILL.md"]
 # Sections the migration skill must link, so every harness reaches the same procedures.
-CORE_SECTIONS = {"working-copy", "branches", "checkpoint", "decisions", "resuming-and-handing-over", "prs"}
+CORE_SECTIONS = {"working-copy", "branches", "checkpoint", "decisions", "resuming-and-handing-over", "prs",
+                 "instruction-changes"}
 # Procedure text that belongs only in conventions.md - finding it in an entry point means it was copied back.
 CONVENTIONS_ONLY = [
     "git log --oneline origin/main..HEAD",

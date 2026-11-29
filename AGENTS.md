@@ -9,7 +9,7 @@ This repo migrates Talend jobs to Databricks, one wave (`wave_NN`, named in your
 * `.claude/skills/talend-wave-migration/SKILL.md` - migrate a wave. Start here; it tells you what to read next, including [conventions.md](.claude/skills/talend-wave-migration/references/conventions.md), the rules every session follows.
 * `.claude/skills/talend-migration-validation/SKILL.md` - validate a wave, when asked.
 
-Claude harnesses (Claude Code, Omnigent sessions on a Claude harness) discover these when the session starts in the repo clone: load them by name and read their `references/` files on demand. Other agents read the files at these paths.
+Claude harnesses (Claude Code, Omnigent sessions on a Claude harness) discover these when the session starts in the repo clone: load them by name and read their `references/` files on demand. Other agents read the files at these paths. What you loaded doesn't change when the files do: after a pull or merge that changes them, read them again ([Instruction changes](.claude/skills/talend-wave-migration/references/conventions.md#instruction-changes)).
 
 ## Tool mapping
 
