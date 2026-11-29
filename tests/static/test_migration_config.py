@@ -7,11 +7,18 @@ import pytest
 
 from project import (
     CHECKPOINT, COMPONENTS, JOBS_CSV, JOBS_CSV_FIELDS, LEARNINGS, MIGRATION, PREPARATION_STEPS, PROGRESS_FILES, PROMPT,
-    SECRET_RX, SIGN_OFF, SPEC, phase, DECISIONS, DECISION_FILES, OPEN_QUESTIONS, VALIDATION_YML, WAVE_RX, WAVE_SUBDIRS,
+    SECRET_RX, SIGN_OFF, SPEC, DECISIONS, DECISION_FILES, OPEN_QUESTIONS, VALIDATION_YML, WAVE_RX, WAVE_SUBDIRS,
     all_job_keys, inventory_rows, job_files, job_wave, load_yaml, wave_dirs, warn,
 )
 
 VALIDATION_ENTRIES = {"validation.yml", "results.md", "reports"}
+# prompt.md holds only the wave's conversion instructions; the skills orchestrate the session. These belong
+# elsewhere: the repository, the phase (checkpoint step), deploy permission (checkpoint may_deploy), and the
+# rules in AGENTS.md / conventions.md.
+PROMPT_NOT_HERE = ["github.com", "http://", "https://", "AGENTS.md", "Mode:", "deploy", "--var lane", "--target",
+                   "sys_session_get_info", "resume procedure", "Definition of ready", "blocked_on", "needs_input",
+                   "clone", "session id", "open questions", "checkpoint"]
+PROMPT_MAX_WORDS = 150
 
 
 def _step(folder) -> str:
@@ -127,35 +134,26 @@ class TestWaveFolder:
         assert not stray, f"validation/ holds only {sorted(VALIDATION_ENTRIES)}, found {stray}"
 
     def test_prompt(self, folder):
-        """prompt.md: one ```text block under '## Prompt' that names this wave and its lane, points to AGENTS.md,
-        asks for the session ids, and says whether the session may deploy."""
+        """prompt.md: the wave's own conversion instructions only - a '# wave_NN conversion instructions' title and
+        bullets (or 'None'). The skills orchestrate the session, so no repository, no Mode/phase (checkpoint step),
+        no deploy permission (checkpoint may_deploy) and no rules copied from AGENTS.md or the conventions."""
         path = folder / PROMPT
         assert path.is_file(), f"{folder.name}/{PROMPT} missing (conventions, Wave folder)"
-        text = path.read_text()
-        section = re.search(r"^## Prompt\s*$(.*?)(?=^## |\Z)", text, flags=re.M | re.S)
-        assert section, "prompt.md needs a '## Prompt' section"
-        blocks = re.findall(r"^```text\n(.*?)^```", section.group(1), flags=re.M | re.S)
-        assert len(blocks) == 1, f"'## Prompt' must hold exactly one ```text block (the text to paste), found {len(blocks)}"
-        prompt, wave = blocks[0], folder.name
-        needed = {
-            wave: "the wave id",
-            f"--var lane={wave}": "its dev lane",
-            "AGENTS.md": "the agent instructions",
-            "github.com/aaronpan811127/talend_migration": "the repo URL",
-            "sys_session_get_info": "recording the session ids at hand-over",
-        }
-        missing = [f"{k} ({why})" for k, why in needed.items() if k not in prompt]
-        assert not missing, f"prompt must mention {missing}"
-        others = sorted(set(re.findall(r"\bwave_\d{2}\b", prompt)) - {wave})
-        assert not others, f"prompt mentions other waves {others} - copied from another wave?"
-        assert re.search(r"(?i)\bdon'?t deploy\b|\bmay deploy\b", prompt), \
-            "prompt must say whether the session may deploy ('Don't deploy.' or 'You may deploy ... --var lane=...')"
-        assert "--target prod" not in prompt, "never ask a session to use --target prod"
-        mode = re.search(r"^Mode: (preparation|conversion)\b", prompt, flags=re.M)
-        assert mode, "prompt needs a 'Mode: preparation' or 'Mode: conversion' line (conventions, Phases)"
-        step = _step(folder)
-        assert mode.group(1) == phase(step), \
-            f"prompt says Mode: {mode.group(1)} but checkpoint step '{step}' is the {phase(step)} phase - update prompt.md at the gate"
+        text, wave = path.read_text(), folder.name
+        lines = [l.strip() for l in re.sub(r"<!--.*?-->", "", text, flags=re.S).splitlines() if l.strip()]
+        assert lines and lines[0] == f"# {wave} conversion instructions", \
+            f"prompt.md starts with '# {wave} conversion instructions', got {lines[:1]}"
+        body = lines[1:]
+        prose = [l for l in body if not l.startswith(("* ", "- ", "  ")) and l.rstrip(".") != "None"]
+        assert body and not prose, (f"prompt.md holds one bullet per conversion instruction (or 'None') - "
+                                    f"no other text: {prose[:3]}")
+        copied = [p for p in PROMPT_NOT_HERE if p.lower() in text.lower()]
+        assert not copied, (f"prompt.md holds only conversion instructions; {copied} belong elsewhere (repository and "
+                            f"rules: AGENTS.md and the skills; phase: checkpoint step; deploy: checkpoint may_deploy)")
+        words = len(" ".join(body).split())
+        assert words <= PROMPT_MAX_WORDS, f"prompt.md has {words} words (max {PROMPT_MAX_WORDS}) - only this wave's instructions belong there"
+        others = sorted(set(re.findall(r"\bwave_\d{2}\b", text)) - {wave})
+        assert not others, f"prompt.md mentions other waves {others} - copied from another wave?"
         assert not SECRET_RX.search(text), "no credentials in prompt.md"
 
     def test_definition_of_ready(self, folder):
