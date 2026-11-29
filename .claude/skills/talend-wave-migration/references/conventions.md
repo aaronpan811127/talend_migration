@@ -12,7 +12,9 @@ Everything about one wave except its notebooks, job YAMLs and tests lives in `mi
 
 | Path | Holds | Changes |
 | --- | --- | --- |
-| `spec.md` | the design: why these jobs are one wave, Talend jobs in scope, flow, parameters, Snowflake objects, variances between jobs, `## Decisions`, open questions | when the design or a decision changes |
+| `spec.md` | the design: why these jobs are one wave, Talend jobs in scope, flow, parameters, Snowflake objects, variances between jobs | when the design changes |
+| `decisions/decisions.md` | the decision log: every choice later sessions must not undo, including the gate sign-off ([Decisions](#decisions)) | whenever something is decided |
+| `decisions/open_questions.md` | wave-level questions still to answer, one bullet each; `None` from the gate on | as questions come up and are answered |
 | `prompt.md` | the prompt that starts a session on this wave: one ```` ```text ```` block under `## Prompt` to paste into Omnigent, with a `Mode:` line (`preparation` in Phase 1, `conversion` from the gate on - [Phases](#phases)) and the wave's own instructions (whether it may deploy, reviewers, notes about its jobs). No progress - that is in `progress/` | at the gate, and when the wave's instructions change |
 | `inputs/` | what the work starts from: Talend `.item` exports (plus `.properties`), context files, sample data | when exports are added or refreshed |
 | `progress/jobs.csv` | the wave's jobs: `talend_job,job_key,owner,status,notes` ([Inventory](#inventory-migrationwave_nnprogressjobscsv)) | as jobs move through the statuses |
@@ -28,7 +30,7 @@ Nothing else goes at the top of the wave folder, `progress/` holds only those th
 
 ## Learnings
 
-`learnings/learnings.md` is the wave's log of things worth knowing next time - a surprise in the Talend exports, a behaviour difference found in validation, an approach that didn't work and what did. It differs from `## Decisions` in the spec: a decision is a choice not to undo; a learning is knowledge to reuse.
+`learnings/learnings.md` is the wave's log of things worth knowing next time - a surprise in the Talend exports, a behaviour difference found in validation, an approach that didn't work and what did. It differs from `decisions/decisions.md`: a decision is a choice not to undo; a learning is knowledge to reuse.
 
 * One entry per learning, newest last: `## YYYY-MM-DD <short title>`, a few lines on what happened and what to do instead, and a `Promoted:` line.
 * **Promote what applies beyond this wave** on a shared branch: a mapping into `component-mapping.md`, a rule into these conventions, a helper into a skill script. Then set `Promoted:` to where it went (file, section or PR); otherwise `Promoted: no`.
@@ -40,29 +42,29 @@ Every wave runs in two phases. The first is interactive and makes the wave folde
 
 | Phase | Checkpoint `step` | Prompt `Mode:` | Who decides |
 | --- | --- | --- | --- |
-| **1 - Preparation** (interactive) | `setup`, `analyze`, `spec` | `preparation` | the session works with a person: reads the exports with them, asks every open question, records each answer in `## Decisions` |
+| **1 - Preparation** (interactive) | `setup`, `analyze`, `spec` | `preparation` | the session works with a person: reads the exports with them, asks every open question, records each answer in `decisions/decisions.md` |
 | **Gate** | `ready` | `conversion` | a person confirms the [Definition of ready](#definition-of-ready) |
 | **2 - Conversion** (autonomous) | `convert`, `job_yamls`, `tests`, `validate`, `pr_review`, `done` | `conversion` | the session, from the wave folder alone - it never waits for an answer |
 
-**In Phase 1,** ask rather than guess: every question about Talend behaviour, Snowflake objects, parameters, grouping or validation is closed now and written down - in `spec.md` (`## Decisions`, Flow, Parameters, Snowflake objects), `progress/components.yml` (a mapping and a planned implementation for every component) and `validation/validation.yml`. Phase 1 ends when the Definition of ready holds and a person adds the sign-off row to `## Decisions`: `| <date> | Ready for autonomous conversion | <why: questions closed> | <their email> |`. Then set `step: ready` and switch `prompt.md` to `Mode: conversion`.
+**In Phase 1,** ask rather than guess: every question about Talend behaviour, Snowflake objects, parameters, grouping or validation is closed now and written down - in `decisions/decisions.md`, `spec.md` (Flow, Parameters, Snowflake objects), `progress/components.yml` (a mapping and a planned implementation for every component) and `validation/validation.yml`. Phase 1 ends when the Definition of ready holds and a person adds the sign-off row to `decisions/decisions.md`: `| <date> | Ready for autonomous conversion | <why: questions closed> | <their email> |`. Then set `step: ready` and switch `prompt.md` to `Mode: conversion`.
 
 **In Phase 2,** don't ask and don't wait - nobody is there. Follow the wave folder and these conventions:
 
-* A choice the wave folder doesn't cover but that is low-risk and easy to reverse: make it, and record it in `## Decisions` with `Decided by` = `agent`.
+* A choice the wave folder doesn't cover but that is low-risk and easy to reverse: make it, and record it in `decisions/decisions.md` with `Decided by` = `agent`.
 * Anything else - unclear Talend behaviour, a missing operator, a hand-translated tJava cell that needs review: mark that component `needs_input` with the question in `reason`, add it to `blocked_on`, and carry on with the other components and jobs.
 * Commit, push and open the PRs as in [PRs](#prs) without asking. Stop early only if nothing else can be done, and hand over with `blocked_on` saying why.
-* The person reviewing the PR answers the `needs_input` items; a later Phase 2 session picks the answers up from `## Decisions`.
+* The person reviewing the PR answers the `needs_input` items; a later Phase 2 session picks the answers up from `decisions/decisions.md`.
 
 ### Definition of ready
 
 Checked by `tests/static/test_migration_config.py` when `step` is `ready` (the sign-off row and the empty open questions from `ready` on):
 
 1. `inputs/` has a Talend `.item` export for every job in `progress/jobs.csv` (file name starting with the `talend_job` name), and every row has a `job_key` and an owner.
-2. `spec.md` is complete: why these jobs are one wave, Flow, Parameters, Snowflake objects, and `## Open questions` says `None`.
+2. `spec.md` is complete (why these jobs are one wave, Flow, Parameters, Snowflake objects) and `decisions/open_questions.md` says `None`.
 3. `progress/components.yml` lists every component with a mapping, and none is `needs_input`: each is `planned` (mapping and planned implementation decided), `resolved` or `deferred` with a reason.
 4. `validation/validation.yml` has a check per target.
 5. `prompt.md` says `Mode: conversion` and whether the session may deploy.
-6. `## Decisions` has the sign-off row, decided by a person (an email).
+6. `decisions/decisions.md` has the sign-off row, decided by a person (an email).
 
 ### Retry limit
 
@@ -70,7 +72,7 @@ Phase 2 runs unattended, so it is capped - a stuck wave stops instead of spendin
 
 * **Within a session:** retry a failing action (a test fix, a dev run, a validation check) at most 3 times. Then record it as `needs_input` with what you tried, and move on.
 * **Per wave:** the checkpoint's `attempts` counts consecutive Phase 2 sessions that ended without progress - nothing new in `done`: no step advanced, no component resolved, no job status moved. A session with progress sets it to `0`; one without adds `1`.
-* **At the limit:** when `attempts` reaches `max_attempts` (set in Phase 1, default 3), the session adds `retry limit reached: <why>` to `blocked_on` and hands over. Later sessions check this first and stop without working. A person looks at it, records a decision in `## Decisions`, and resets `attempts: 0`.
+* **At the limit:** when `attempts` reaches `max_attempts` (set in Phase 1, default 3), the session adds `retry limit reached: <why>` to `blocked_on` and hands over. Later sessions check this first and stop without working. A person looks at it, records a decision in `decisions/decisions.md`, and resets `attempts: 0`.
 
 ## Deterministic first
 
@@ -159,7 +161,7 @@ No tooling is needed for the checkpoint: edit the YAML and commit it with the wo
 
 ### Decisions
 
-Every choice a later session or reviewer must not undo goes in the `## Decisions` table of `migration/wave_NN/spec.md`, one row each, newest last: `| Date | Decision | Why | Decided by |` (date `YYYY-MM-DD`; `Decided by` = the person, or `agent` if the agent chose and nobody objected). Examples: how a tMap reject is implemented, which audit columns validation ignores, an answer the Snowflake owner gave. Chat is not a record - if it isn't in the table, the next session doesn't know it. Questions that still need an answer stay in `components.yml` (`needs_input`) or the spec's Open questions until decided, then move here.
+Every choice a later session or reviewer must not undo goes in the table in `migration/wave_NN/decisions/decisions.md`, one row each, newest last: `| Date | Decision | Why | Decided by |` (date `YYYY-MM-DD`; `Decided by` = the person, or `agent` if the agent chose and nobody objected). Examples: how a tMap reject is implemented, which audit columns validation ignores, an answer the Snowflake owner gave. Chat is not a record - if it isn't in the table, the next session doesn't know it. Questions that still need an answer stay in `components.yml` (`needs_input`) or `decisions/open_questions.md` until decided, then move here.
 
 ### Resuming and handing over
 
@@ -170,11 +172,11 @@ A new session gets nothing from earlier sessions except what was pushed. It neve
 1. `git fetch origin`; find the wave's open branch (see Branches); `git switch` to it and `git pull`.
 2. `migration/wave_NN/progress/checkpoint.yml`: `step`, `next`, `blocked_on`, `attempts`, and the last `sessions` entries. If `attempts` has reached `max_attempts`, stop and report - don't work on the wave ([Retry limit](#retry-limit)). Note the UTC time now as your `usage.started`.
 3. `git log --oneline origin/main..HEAD` - what earlier sessions changed (plus any shared commits merged in from `depends_on`).
-4. `spec.md`, especially `## Decisions` and Open questions, then `learnings/learnings.md`.
+4. `decisions/decisions.md` and `decisions/open_questions.md`, then `spec.md` and `learnings/learnings.md`.
 5. `progress/components.yml`: every `needs_input` and `deferred` item.
 6. `validation/results.md`, if it exists.
 7. Review feedback on the open PRs (`prs` in the checkpoint): `gh pr view <n> --comments`, plus `gh pr checks <n>`.
-8. Summarize the state in a few lines (where it stands, what you'll do next, what's blocked) - as your first report, or to the user in Genie Code - then continue from `next`. Don't redo or reverse anything listed in `done` or `## Decisions` without saying why.
+8. Summarize the state in a few lines (where it stands, what you'll do next, what's blocked) - as your first report, or to the user in Genie Code - then continue from `next`. Don't redo or reverse anything listed in `done` or `decisions/decisions.md` without saying why.
 
 **Hand over (before every stop, including when blocked or out of time):**
 
@@ -195,7 +197,7 @@ A new session gets nothing from earlier sessions except what was pushed. It neve
        output_tokens: <number or null>
        cost_usd: <number or null>
    ```
-3. Add any decision you made or were given to `## Decisions`, and anything you learned to `learnings/learnings.md` ([Learnings](#learnings)).
+3. Add any decision you made or were given to `decisions/decisions.md`, and anything you learned to `learnings/learnings.md` ([Learnings](#learnings)).
 4. Run `pytest tests/static tests/waves/wave_NN`, push, and open or update the PRs (below).
 5. Report back to whoever started you: your branches and PR URLs and their merge order (or why you couldn't push or open them); the checkpoint you committed (`step`, `next`, your `sessions` entry) and the decisions you added; files changed; the output of the tests and `bundle validate`, and run URLs and durations if you deployed; your `usage` (duration, tokens, cost); every `needs_input` / `deferred` component with its reason; any shared change you need.
 
@@ -371,7 +373,7 @@ Wave folder and inventory:
 
 ## Definition of done for a wave
 
-1. `spec.md` complete, no unresolved Open questions; `components.yml` has no `needs_input`, and every `deferred` item is agreed with the reviewer.
+1. `spec.md` complete, `decisions/open_questions.md` says `None`; `components.yml` has no `needs_input`, and every `deferred` item is agreed with the reviewer.
 2. `pytest tests/static tests/waves/wave_NN` passes; `bundle validate --strict --target dev` passes.
 3. Every job in the wave ran successfully in dev.
 4. `validation.yml` reconciliation PASS for every job on at least one representative load (ideally 2-3 different business dates), recorded in `validation/results.md`.

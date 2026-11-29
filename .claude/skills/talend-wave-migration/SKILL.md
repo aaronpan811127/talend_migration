@@ -10,7 +10,7 @@ You are converting **one wave** at a time inside the `talend_migration` bundle. 
 There is no upfront converter. A wave runs in two phases ([Phases](references/conventions.md#phases)); the checkpoint's `step` and the `Mode:` line in `prompt.md` say which one you are in:
 
 * **Phase 1 - Preparation (interactive), Steps 0-3 and the gate.** Work with the person who started you: read the Talend exports together, ask every open question, and write each answer into the wave folder until the [Definition of ready](references/conventions.md#definition-of-ready) holds. Ask rather than guess.
-* **Phase 2 - Conversion (autonomous), Steps 4-7.** Convert every job in the wave from the wave folder alone. Don't ask and don't wait: low-risk reversible choices go in `## Decisions` as `agent`; anything else becomes `needs_input` on that component, and you continue with the rest. It is capped by the [Retry limit](references/conventions.md#retry-limit).
+* **Phase 2 - Conversion (autonomous), Steps 4-7.** Convert every job in the wave from the wave folder alone. Don't ask and don't wait: low-risk reversible choices go in `decisions/decisions.md` as `agent`; anything else becomes `needs_input` on that component, and you continue with the rest. It is capped by the [Retry limit](references/conventions.md#retry-limit).
 
 In both phases: convert deterministically wherever you can - operators and mapping-table rows first, then scripts, and LLM-written code only where neither covers it ([Deterministic first](references/conventions.md#deterministic-first)). And report what each session used ([Cost and performance](references/conventions.md#cost-and-performance)).
 
@@ -53,7 +53,7 @@ Read each `.item` with `readAssetById` and walk through it with the developer. R
 * Connections, SQL statements, Snowflake stored procedure calls and their arguments.
 * tMap expressions, filters, joins and lookups.
 
-Compare the jobs in the wave. If one has a different component flow, report it - it may belong to another wave or need an optional branch in the notebook (controlled by a parameter). Record every component in `migration/<wave>/progress/components.yml` (fields in [conventions.md](references/conventions.md#component-status-file)). Give every component a mapping and a planned implementation (`status: planned`). Anything without a clear mapping in [component-mapping.md](references/component-mapping.md) (tJava*, custom routines, unknown components) is `manual` or `unsupported` with `status: needs_input` and the question in `reason` - then ask the person, record the answer in `## Decisions`, and turn it into `planned` or `deferred`.
+Compare the jobs in the wave. If one has a different component flow, report it - it may belong to another wave or need an optional branch in the notebook (controlled by a parameter). Record every component in `migration/<wave>/progress/components.yml` (fields in [conventions.md](references/conventions.md#component-status-file)). Give every component a mapping and a planned implementation (`status: planned`). Anything without a clear mapping in [component-mapping.md](references/component-mapping.md) (tJava*, custom routines, unknown components) is `manual` or `unsupported` with `status: needs_input` and the question in `reason` - then ask the person, record the answer in `decisions/decisions.md`, and turn it into `planned` or `deferred`.
 
 ## Step 2 - Set up the wave files (first time only)
 
@@ -62,19 +62,19 @@ Skip if `<root>/notebooks/<wave>/` already exists. Never overwrite existing file
 * `notebooks/<wave>/` - one notebook per job task (`01_<step>`, `02_<step>` ...), based on the notebooks in `notebooks/wave_01/` and retitled. Decide the split from the Talend subjobs (see notebook-template.md).
 * `tests/waves/<wave>/test_<wave>_*.py` - start from `tests/waves/wave_01/test_wave_01.py`.
 * `resources/jobs/<wave>_<talend_job_snake>.job.yml` - one per Talend job, based on `resources/jobs/wave_01_example.job.yml`, with the job key, name and tags from conventions.
-* `migration/<wave>/` - the wave folder ([Wave folder](references/conventions.md#wave-folder)), based on wave_01's with placeholders reset: `spec.md` (empty `## Decisions` table), `prompt.md` (wave id, lane and notes changed - ask the user whether the wave may deploy), `inputs/`, `progress/components.yml` and `progress/checkpoint.yml`, `validation/validation.yml`, `scripts/README.md`, `learnings/learnings.md`.
+* `migration/<wave>/` - the wave folder ([Wave folder](references/conventions.md#wave-folder)), based on wave_01's with placeholders reset: `spec.md`, `decisions/decisions.md` (empty table) and `decisions/open_questions.md`, `prompt.md` (wave id, lane and notes changed - ask the user whether the wave may deploy), `inputs/`, `progress/components.yml` and `progress/checkpoint.yml`, `validation/validation.yml`, `scripts/README.md`, `learnings/learnings.md`.
 * `migration/<wave>/progress/jobs.csv` (header `talend_job,job_key,owner,status,notes`) with a row per Talend job (`status` = `analyzing`).
 
 Show the developer the list of files before creating them.
 
 ## Step 3 - Write the spec
 
-Fill in `migration/<wave>/spec.md` from Step 1: flow (source -> steps -> targets), parameters (common vs per job), Snowflake objects and procedures touched, variances between jobs, open questions, and the `## Decisions` table ([Decisions](references/conventions.md#decisions)). Keep it short and factual - this is what reviewers and other teammates read. Also draft `validation/validation.yml` (one check per target) and agree with the person which Talend runs validation will compare against.
+Fill in `migration/<wave>/spec.md` from Step 1: flow (source -> steps -> targets), parameters (common vs per job), Snowflake objects and procedures touched, variances between jobs. Decisions go in `decisions/decisions.md` and unanswered questions in `decisions/open_questions.md` ([Decisions](references/conventions.md#decisions)). Keep it short and factual - this is what reviewers and other teammates read. Also draft `validation/validation.yml` (one check per target) and agree with the person which Talend runs validation will compare against.
 
 ## Gate - Ready for autonomous conversion (end of Phase 1)
 
-* Go through the [Definition of ready](references/conventions.md#definition-of-ready) with the person and close what's left: every open question answered (`## Open questions` says `None`), every component `planned`, `resolved` or `deferred`, an export for every job in `inputs/`.
-* Ask them to confirm, then add their sign-off row to `## Decisions` (`Ready for autonomous conversion`, decided by their email), set `step: ready` in the checkpoint, and change `prompt.md` to `Mode: conversion` (and whether it may deploy).
+* Go through the [Definition of ready](references/conventions.md#definition-of-ready) with the person and close what's left: every open question answered (`decisions/open_questions.md` says `None`), every component `planned`, `resolved` or `deferred`, an export for every job in `inputs/`.
+* Ask them to confirm, then add their sign-off row to `decisions/decisions.md` (`Ready for autonomous conversion`, decided by their email), set `step: ready` in the checkpoint, and change `prompt.md` to `Mode: conversion` (and whether it may deploy).
 * Run the tests - they check the gate - then commit and push with their OK. From here on, sessions on this wave run without a person.
 
 ## Step 4 - Convert the notebook (Phase 2 - autonomous)

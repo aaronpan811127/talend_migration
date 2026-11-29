@@ -14,7 +14,7 @@ talend_migration/
 ├── src/operators/          # reusable Python primitives: readers, writers, Snowflake, validation
 ├── notebooks/wave_NN/      # one notebook per job task; notebooks/validate_wave runs a wave's validation
 ├── resources/jobs/         # one job YAML per migrated Talend job
-├── migration/wave_NN/      # everything else about a wave (spec, prompt, inputs, progress, validation, ...)
+├── migration/wave_NN/      # everything else about a wave (spec, prompt, decisions, inputs, progress, validation, ...)
 └── tests/                  # static, unit and per-wave tests - see tests/README.md
 ```
 

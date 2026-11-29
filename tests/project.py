@@ -20,7 +20,10 @@ SKILLS = ROOT / ".claude" / "skills"
 CONVENTIONS = SKILLS / "talend-wave-migration" / "references" / "conventions.md"
 MIGRATION = ROOT / "migration"  # one migration/wave_NN/ folder per wave
 # Wave folder layout (conventions.md, Wave folder); paths relative to migration/wave_NN/.
-SPEC = "spec.md"                              # design: scope, grouping, flow, parameters, Snowflake objects, decisions
+SPEC = "spec.md"                              # design: scope, grouping, flow, parameters, Snowflake objects
+DECISIONS = "decisions/decisions.md"          # the decision log, incl. the gate sign-off
+OPEN_QUESTIONS = "decisions/open_questions.md"  # wave-level questions still to answer; None from the gate on
+DECISION_FILES = {"decisions.md", "open_questions.md"}
 PROMPT = "prompt.md"                          # the prompt that starts a session on this wave
 JOBS_CSV = "progress/jobs.csv"                # which Talend jobs are in the wave, owner and status
 CHECKPOINT = "progress/checkpoint.yml"        # hand-over state between sessions
@@ -29,7 +32,7 @@ VALIDATION_YML = "validation/validation.yml"  # reconciliation rules
 VALIDATION_RESULTS = "validation/results.md"  # recorded results
 VALIDATION_REPORTS = "validation/reports"     # generated reports (optional)
 LEARNINGS = "learnings/learnings.md"          # what this wave taught us
-WAVE_SUBDIRS = ("inputs", "progress", "validation", "scripts", "learnings")
+WAVE_SUBDIRS = ("decisions", "inputs", "progress", "validation", "scripts", "learnings")
 # Checkpoint steps in order (conventions.md, Phases): Phase 1 (interactive), the gate, Phase 2 (autonomous).
 STEPS = ["setup", "analyze", "spec", "ready", "convert", "job_yamls", "tests", "validate", "pr_review", "done"]
 PREPARATION_STEPS = {"setup", "analyze", "spec"}
