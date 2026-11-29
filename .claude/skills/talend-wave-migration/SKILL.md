@@ -7,7 +7,7 @@ description: Convert one wave (wave_NN - a set of Talend jobs migrated together,
 
 You are converting **one wave** at a time inside the `talend_migration` bundle. Several people do this in parallel, each owning different waves, so you must stay inside the files that wave owns.
 
-There is no upfront converter. A wave runs in two phases ([Phases](references/conventions.md#phases)); the checkpoint's `step` and the `Mode:` line in `prompt.md` say which one you are in:
+There is no upfront converter. A wave runs in two phases ([Phases](references/conventions.md#phases)); the checkpoint's `step` says which one you are in. Read the wave's `prompt.md` - its own conversion instructions - at the start of every session:
 
 * **Phase 1 - Preparation (interactive), Steps 0-3 and the gate.** Work with the person who started you: read the Talend exports together, ask every open question, and write each answer into the wave folder until the [Definition of ready](references/conventions.md#definition-of-ready) holds. Ask rather than guess.
 * **Phase 2 - Conversion (autonomous), Steps 4-7.** Convert every job in the wave from the wave folder alone. Don't ask and don't wait: low-risk reversible choices go in `decisions/decisions.md` as `agent`; anything else becomes `needs_input` on that component, and you continue with the rest. It is capped by the [Retry limit](references/conventions.md#retry-limit).
@@ -63,7 +63,7 @@ Skip if `<root>/notebooks/<wave>/` already exists. Never overwrite existing file
 * `notebooks/<wave>/` - one notebook per job task (`01_<step>`, `02_<step>` ...), based on the notebooks in `notebooks/wave_01/` and retitled. Decide the split from the Talend subjobs (see notebook-template.md).
 * `tests/waves/<wave>/test_<wave>_*.py` - start from `tests/waves/wave_01/test_wave_01.py`.
 * `resources/jobs/<wave>_<talend_job_snake>.job.yml` - one per Talend job, based on `resources/jobs/wave_01_example.job.yml`, with the job key, name and tags from conventions.
-* `migration/<wave>/` - the wave folder ([Wave folder](references/conventions.md#wave-folder)), based on wave_01's with placeholders reset: `spec.md`, `decisions/decisions.md` (empty table) and `decisions/open_questions.md`, `prompt.md` (wave id and wave notes changed, `Mode: preparation` - ask the user whether the wave may deploy; nothing else goes in it), `inputs/`, `progress/components.yml` and `progress/checkpoint.yml`, `validation/validation.yml`, `scripts/README.md`, `learnings/learnings.md`.
+* `migration/<wave>/` - the wave folder ([Wave folder](references/conventions.md#wave-folder)), based on wave_01's with placeholders reset: `spec.md`, `decisions/decisions.md` (empty table) and `decisions/open_questions.md`, `prompt.md` (title with the wave id, and a bullet for each conversion instruction the user or the wave plan gives about its jobs; nothing else goes in it), `progress/checkpoint.yml` with `may_deploy: false` until the user says otherwise, `inputs/`, `progress/components.yml` and `progress/checkpoint.yml`, `validation/validation.yml`, `scripts/README.md`, `learnings/learnings.md`.
 * `migration/<wave>/progress/jobs.csv` (header `talend_job,job_key,owner,status,notes`) with a row per job in the wave's plan entry - exactly those jobs (`status` = `analyzing`). Copy the plan entry's `grouping` into the spec's "Why these jobs are one wave", and each job's export from the discovery export location into `inputs/`.
 
 Show the developer the list of files before creating them.
@@ -75,7 +75,7 @@ Fill in `migration/<wave>/spec.md` from Step 1: flow (source -> steps -> targets
 ## Gate - Ready for autonomous conversion (end of Phase 1)
 
 * Go through the [Definition of ready](references/conventions.md#definition-of-ready) with the person and close what's left: every open question answered (`decisions/open_questions.md` says `None`), every component `planned`, `resolved` or `deferred`, an export for every job in `inputs/`.
-* Ask them to confirm, then add their sign-off row to `decisions/decisions.md` (`Ready for autonomous conversion`, decided by their email), set `step: ready` in the checkpoint, and change `prompt.md` to `Mode: conversion` (and whether it may deploy).
+* Ask them to confirm, then add their sign-off row to `decisions/decisions.md` (`Ready for autonomous conversion`, decided by their email), set `step: ready` in the checkpoint, and ask whether Phase 2 sessions may deploy - record their answer as `may_deploy` in the checkpoint.
 * Run the tests - they check the gate - then commit and push with their OK. From here on, sessions on this wave run without a person.
 
 ## Step 4 - Convert the notebook (Phase 2 - autonomous)

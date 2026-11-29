@@ -17,7 +17,7 @@ Everything about one wave except its notebooks, job YAMLs and tests lives in `mi
 | `spec.md` | the design: why these jobs are one wave, Talend jobs in scope, flow, parameters, Snowflake objects, variances between jobs | when the design changes |
 | `decisions/decisions.md` | the decision log: every choice later sessions must not undo, including the gate sign-off ([Decisions](#decisions)) | whenever something is decided |
 | `decisions/open_questions.md` | wave-level questions still to answer, one bullet each; `None` from the gate on | as questions come up and are answered |
-| `prompt.md` | the prompt that starts a session on this wave: one ```` ```text ```` block under `## Prompt` to paste into Omnigent, with a `Mode:` line (`preparation` in Phase 1, `conversion` from the gate on - [Phases](#phases)) and the wave's own instructions (whether it may deploy - `Don't deploy.` or `You may deploy to dev.` -, reviewers, notes about its jobs). Only those: no rules (lane, session ids, resuming, what each phase means - `AGENTS.md` and these conventions give them) and no progress (that is in `progress/`) | at the gate, and when the wave's instructions change |
+| `prompt.md` | the wave's own conversion instructions, read by the migration skill at the start of every session: a `# wave_NN conversion instructions` title and one bullet each about converting its jobs (known quirks, special handling, reviewers). Only those - the skills orchestrate the session: no repository, no phase (the checkpoint's `step` decides it), no deploy permission (`may_deploy` in the checkpoint), no rules (`AGENTS.md`, the skills and these conventions) and no progress (`progress/`) | when the wave's instructions change |
 | `inputs/` | what the work starts from: Talend `.item` exports (plus `.properties`), context files, sample data | when exports are added or refreshed |
 | `progress/jobs.csv` | the wave's jobs: `talend_job,job_key,owner,status,notes` ([Inventory](#inventory-migrationwave_nnprogressjobscsv)) | as jobs move through the statuses |
 | `progress/checkpoint.yml` | hand-over state between sessions ([Checkpoint](#checkpoint)) | after every step and before every stop |
@@ -42,13 +42,15 @@ Nothing else goes at the top of the wave folder, `progress/` holds only those th
 
 Every wave runs in two phases. The first is interactive and makes the wave folder complete; the second is autonomous and converts every job from it.
 
-| Phase | Checkpoint `step` | Prompt `Mode:` | Who decides |
-| --- | --- | --- | --- |
-| **1 - Preparation** (interactive) | `setup`, `analyze`, `spec` | `preparation` | the session works with a person: reads the exports with them, asks every open question, records each answer in `decisions/decisions.md` |
-| **Gate** | `ready` | `conversion` | a person confirms the [Definition of ready](#definition-of-ready) |
-| **2 - Conversion** (autonomous) | `convert`, `job_yamls`, `tests`, `validate`, `pr_review`, `done` | `conversion` | the session, from the wave folder alone - it never waits for an answer |
+| Phase | Checkpoint `step` | Who decides |
+| --- | --- | --- |
+| **1 - Preparation** (interactive) | `setup`, `analyze`, `spec` | the session works with a person: reads the exports with them, asks every open question, records each answer in `decisions/decisions.md` |
+| **Gate** | `ready` | a person confirms the [Definition of ready](#definition-of-ready) |
+| **2 - Conversion** (autonomous) | `convert`, `job_yamls`, `tests`, `validate`, `pr_review`, `done` | the session, from the wave folder alone - it never waits for an answer |
 
-**In Phase 1,** ask rather than guess: every question about Talend behaviour, Snowflake objects, parameters, grouping or validation is closed now and written down - in `decisions/decisions.md`, `spec.md` (Flow, Parameters, Snowflake objects), `progress/components.yml` (a mapping and a planned implementation for every component) and `validation/validation.yml`. Phase 1 ends when the Definition of ready holds and a person adds the sign-off row to `decisions/decisions.md`: `| <date> | Ready for autonomous conversion | <why: questions closed> | <their email> |`. Then set `step: ready` and switch `prompt.md` to `Mode: conversion`.
+The checkpoint's `step` is the only record of the phase; nothing else (no prompt, no flag) says which phase a wave is in.
+
+**In Phase 1,** ask rather than guess: every question about Talend behaviour, Snowflake objects, parameters, grouping or validation is closed now and written down - in `decisions/decisions.md`, `spec.md` (Flow, Parameters, Snowflake objects), `progress/components.yml` (a mapping and a planned implementation for every component) and `validation/validation.yml`. Phase 1 ends when the Definition of ready holds and a person adds the sign-off row to `decisions/decisions.md`: `| <date> | Ready for autonomous conversion | <why: questions closed> | <their email> |`. Then set `step: ready`; the person also sets `may_deploy` in the checkpoint.
 
 **In Phase 2,** don't ask and don't wait - nobody is there. Follow the wave folder and these conventions:
 
@@ -65,7 +67,7 @@ Checked by `tests/static/test_migration_config.py` when `step` is `ready` (the s
 2. `spec.md` is complete (why these jobs are one wave, Flow, Parameters, Snowflake objects) and `decisions/open_questions.md` says `None`.
 3. `progress/components.yml` lists every component with a mapping, and none is `needs_input`: each is `planned` (mapping and planned implementation decided), `resolved` or `deferred` with a reason.
 4. `validation/validation.yml` has a check per target.
-5. `prompt.md` says `Mode: conversion` and whether the session may deploy.
+5. The person has set `may_deploy` in the checkpoint (whether Phase 2 sessions may deploy and run this wave in dev).
 6. `decisions/decisions.md` has the sign-off row, decided by a person (an email).
 
 ### Retry limit
@@ -161,6 +163,7 @@ Each session works in a clone that only it uses - in an Omnigent sandbox, e.g. `
 | `blocked_on` | optional: `needs_input` components or other blockers (including `retry limit reached: ...`) |
 | `attempts` | consecutive Phase 2 sessions without progress, `0` or more ([Retry limit](#retry-limit)) |
 | `max_attempts` | the wave's retry limit, set in Phase 1, default `3` |
+| `may_deploy` | `true` or `false` (default): whether sessions may deploy and run this wave in dev ([Deploying](#deploying)). Set by a person - an agent never changes it |
 | `toolkit` | the effective toolkit ([Branch-local toolkit](#branch-local-toolkit)): `base` (main's instruction commit the branch adopted), `adopted_at` (UTC), and `changes` - every branch-local toolkit change, oldest first: `path`, `commit`, `by`, `at`, `why`, `revalidated` (the checks rerun after it) |
 | `sessions` | one entry per session that worked on the wave, oldest first, appended at hand-over - the ids let a later session be resumed or forked ([Resuming a previous session](#resuming-a-previous-session)): `omnigent_session_id` (from `sys_session_get_info`, `null` outside Omnigent), `claude_session_id` (the Claude Code session id, `null` for other harnesses), `harness` (`claude-code`, `codex`, `cursor`, `genie-code`, `manual`, ...), optional `host` (host or sandbox it ran on), `by` (person or session name), `at` (UTC hand-over time), `summary` (one line), optional `url` (link to the session in `<workspace-url>/omnigent`), `instructions` (the instruction commit the session ran on - [Instruction changes](#instruction-changes); required for agent sessions), and for agent sessions `usage` (`started`, `duration_min`, `input_tokens`, `output_tokens`, `cache_read_input_tokens`, `cache_creation_input_tokens`, `cost_usd` - [Cost and performance](#cost-and-performance)) |
 | `notes` | optional free text |
@@ -180,7 +183,7 @@ A new session gets nothing from earlier sessions except what was pushed. It neve
 1. `git fetch origin`; find the wave's open branch (see Branches); `git switch` to it and `git pull`.
 2. `migration/wave_NN/progress/checkpoint.yml`: `step`, `next`, `blocked_on`, `attempts`, and the last `sessions` entries. If `attempts` has reached `max_attempts`, stop and report - don't work on the wave ([Retry limit](#retry-limit)). Note the UTC time now as your `usage.started`, and the instruction commit as your `instructions` ([Instruction changes](#instruction-changes)). If the last entry's `instructions` differs, list the instruction files changed since (`git diff --name-only <theirs>..<yours> -- .claude/skills AGENTS.md CLAUDE.md`) in your summary - earlier work may follow older rules.
 3. `git log --oneline origin/main..HEAD` - what earlier sessions changed (plus any shared commits merged in from `depends_on`).
-4. `decisions/decisions.md` and `decisions/open_questions.md`, then `spec.md` and `learnings/learnings.md`.
+4. `prompt.md` (the wave's conversion instructions), `decisions/decisions.md` and `decisions/open_questions.md`, then `spec.md` and `learnings/learnings.md`.
 5. `progress/components.yml`: every `needs_input` and `deferred` item.
 6. `validation/results.md`, if it exists.
 7. Review feedback on the open PRs (`prs` in the checkpoint): `gh pr view <n> --comments`, plus `gh pr checks <n>`.
@@ -286,7 +289,7 @@ A worker may change toolkit files on its migration branch when its wave needs it
 * Deploy only with `--target dev`. Each deploy goes into a **lane** (bundle variable `lane`): its own folder `~/.bundle/talend_migration/dev/<lane>` (so its own state and deployment lock), job-name prefix `[dev <user> <lane>]` and Snowflake schema. People use the default lane `main`. Anything that deploys in parallel under the same identity - Omnigent sub-agents, several terminals, CI jobs - passes `--var lane=wave_NN` (or sets `BUNDLE_VAR_lane`), one lane per wave.
 * Lanes isolate deploys, jobs and Snowflake data; each session's own clone isolates source. A deploy from a sandbox clone uploads that clone's files to the lane's folder; a deploy from a workspace Git folder runs that folder's files in place. Either way, jobs run exactly what's in your working copy, committed or not.
 * Prod deploys happen from `main` through CI or the platform owner, never from a wave branch.
-* A session deploys and runs only if the wave's `prompt.md` allows it, and then always with `--var lane=wave_NN`: `databricks bundle deploy --target dev --var lane=wave_NN`, then `databricks bundle run <job_key> --target dev --var lane=wave_NN`. Never `--target prod`; never unpause a schedule.
+* A session deploys and runs only if the wave's checkpoint has `may_deploy: true`, and then always with `--var lane=wave_NN`: `databricks bundle deploy --target dev --var lane=wave_NN`, then `databricks bundle run <job_key> --target dev --var lane=wave_NN`. Never `--target prod`; never unpause a schedule.
 
 ## Naming
 

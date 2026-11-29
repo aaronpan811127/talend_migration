@@ -26,5 +26,5 @@ Some skill steps name specific tools. Use your equivalent:
 | load the `notebook-authoring` skill | Edit the `.ipynb` as above, following `references/notebook-template.md` |
 | `runGit` | `git` in your own clone |
 | load the `job-run-diagnosis` skill | `databricks jobs get-run <run_id>` and `databricks jobs get-run-output <task_run_id>`; read the error and the failing cell |
-| "ask the user" / "tell the user" | Phase 1 (`Mode: preparation` in the wave's `prompt.md`): ask the person in the session, or stop and report back; don't guess. Phase 2 (`Mode: conversion`): don't stop - record the question as `needs_input`, add it to `blocked_on`, continue ([Phases](.claude/skills/talend-wave-migration/references/conventions.md#phases)) |
+| "ask the user" / "tell the user" | Phase 1 (checkpoint `step` `setup`, `analyze` or `spec`): ask the person in the session, or stop and report back; don't guess. Phase 2 (`step` `ready` and later): don't stop - record the question as `needs_input`, add it to `blocked_on`, continue ([Phases](.claude/skills/talend-wave-migration/references/conventions.md#phases)) |
 

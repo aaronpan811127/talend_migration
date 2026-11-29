@@ -9,7 +9,7 @@ import pytest
 from project import CHECKPOINT, COMPONENTS, MAIN, STEPS, current_branch, git, is_toolkit, inventory_rows, load_yaml, parse_branch, wave_dirs, shared_base, warn
 
 REQUIRED = {"wave", "branch", "depends_on", "prs", "step", "updated", "done", "next", "sessions", "attempts", "max_attempts",
-            "toolkit"}
+            "toolkit", "may_deploy"}
 # The effective toolkit (conventions, Branch-local toolkit): main's version adopted + branch-local changes.
 TOOLKIT_FIELDS = {"base", "adopted_at", "changes"}
 TOOLKIT_CHANGE_FIELDS = {"path", "commit", "by", "at", "why", "revalidated"}
@@ -196,6 +196,12 @@ class TestCheckpoint:
             assert flagged, f"attempts reached max_attempts ({limit}): add '{RETRY_LIMIT_PREFIX}: <why>' to blocked_on"
         elif flagged:
             warn(f"{folder.name}: blocked_on says the retry limit was reached but attempts is {attempts} of {limit}")
+
+    def test_may_deploy(self, folder):
+        """may_deploy (true/false) says whether sessions may deploy and run the wave in dev; set by a person
+        (conventions, Deploying). It replaces the deploy line the wave's prompt used to carry."""
+        v = _load(folder).get("may_deploy")
+        assert isinstance(v, bool), f"may_deploy must be true or false (set by a person), got {v!r}"
 
     def test_toolkit(self, folder):
         """toolkit: base (a commit), adopted_at (UTC), changes - each a recorded toolkit file with provenance and
