@@ -1,26 +1,38 @@
-<!-- Title: "pattern_NN: <summary>" for a migration PR, "shared: <topic>" for a shared PR. -->
+<!-- Title: "wave_NN: <summary>" for a migration PR, "shared: <topic>" for a shared PR. -->
 
-## Stack
+## Depends on
 
-<!-- Migration PR stacked on a shared PR: "Stacked on #<shared PR>" (base = that shared branch). Otherwise "Base: main". -->
-<!-- Shared PR: "Needed by #<migration PR(s)>". -->
+<!-- Every PR targets main. Migration PR that merged in an unmerged shared branch: "Depends on #<shared PR> - merge that first" (its shared commits show here until then). Otherwise "None". -->
+<!-- Shared PR: "Needed by #<migration PR(s)>", if any. -->
 
 ## What changed
 
-* Pattern / topic:
-* Session: <!-- Omnigent session name or person -->
+* Wave / topic:
+* Sessions: <!-- Omnigent session names or people who worked on this branch -->
+* Checkpoint: <!-- step and next from migration/wave_NN/progress/checkpoint.yml -->
 * Summary:
 
 ## Open items
 
-<!-- Every needs_input / deferred component from migration/pattern_NN/components.yml, with its reason. "None" if none. -->
+<!-- Every needs_input / deferred component from migration/wave_NN/progress/components.yml, with its reason. "None" if none. -->
 
 ## Checks
 
-- [ ] `pytest tests/static tests/patterns/pattern_NN` passes (paste the summary line)
-- [ ] `databricks bundle validate --strict --target dev --var lane=pattern_NN` passes
+- [ ] `pytest tests/static tests/waves/wave_NN` passes (paste the summary line)
+- [ ] `databricks bundle validate --strict --target dev --var lane=wave_NN` passes
 - [ ] Dev run URLs (if deployed):
-- [ ] Reconciliation results (`migration/pattern_NN/validation_results.md`), if validated
-- [ ] Shared PR: unit tests for changed operators; every pattern owner whose files it touches has approved
+- [ ] Reconciliation results (`migration/wave_NN/validation/results.md`), if validated
+- [ ] Shared PR: unit tests for changed operators; every wave owner whose files it touches has approved
 
-Agents open this PR; a human reviews and merges it, bottom of the stack first.
+## Cost and performance
+
+<!-- Migration PR: totals over the wave's `sessions` in progress/checkpoint.yml (conventions, Cost and performance), plus dev run durations from validation/results.md. Write "unknown" where values are null. -->
+
+| Sessions | Duration (min) | Input tokens | Output tokens | Cost (USD) |
+| --- | --- | --- | --- | --- |
+| | | | | |
+
+* Components by `converted_by`: operator <n>, script <n>, llm <n>
+* Dev run durations (vs Talend, if known):
+
+Agents open this PR; a human reviews and merges it - shared PRs before the migration PRs that depend on them.

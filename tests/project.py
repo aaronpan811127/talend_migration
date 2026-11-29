@@ -1,8 +1,11 @@
 """Helpers shared by the tests: bundle paths, project rules, notebook and YAML readers."""
 import ast
 import csv
+import datetime
 import json
+import os
 import re
+import subprocess
 import warnings
 from pathlib import Path
 
@@ -12,11 +15,36 @@ ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "src"
 NOTEBOOKS = ROOT / "notebooks"
 JOBS = ROOT / "resources" / "jobs"
-MIGRATION = ROOT / "migration"  # one migration/pattern_NN/ folder per pattern
-JOBS_CSV = "jobs.csv"  # per-pattern inventory: migration/pattern_NN/jobs.csv
+# Agent skills, where Claude harnesses (Claude Code, Omnigent Claude sessions) discover them; Genie Code adds this folder.
+SKILLS = ROOT / ".claude" / "skills"
+CONVENTIONS = SKILLS / "talend-wave-migration" / "references" / "conventions.md"
+MIGRATION = ROOT / "migration"  # one migration/wave_NN/ folder per wave
+# Wave folder layout (conventions.md, Wave folder); paths relative to migration/wave_NN/.
+SPEC = "spec.md"                              # design: scope, grouping, flow, parameters, Snowflake objects, decisions
+PROMPT = "prompt.md"                          # the prompt that starts a session on this wave
+JOBS_CSV = "progress/jobs.csv"                # which Talend jobs are in the wave, owner and status
+CHECKPOINT = "progress/checkpoint.yml"        # hand-over state between sessions
+COMPONENTS = "progress/components.yml"        # status of every Talend component
+VALIDATION_YML = "validation/validation.yml"  # reconciliation rules
+VALIDATION_RESULTS = "validation/results.md"  # recorded results
+VALIDATION_REPORTS = "validation/reports"     # generated reports (optional)
+LEARNINGS = "learnings/learnings.md"          # what this wave taught us
+WAVE_SUBDIRS = ("inputs", "progress", "validation", "scripts", "learnings")
+# Checkpoint steps in order (conventions.md, Phases): Phase 1 (interactive), the gate, Phase 2 (autonomous).
+STEPS = ["setup", "analyze", "spec", "ready", "convert", "job_yamls", "tests", "validate", "pr_review", "done"]
+PREPARATION_STEPS = {"setup", "analyze", "spec"}
+SIGN_OFF = "Ready for autonomous conversion"  # the Decisions row a person adds at the gate
+
+
+def phase(step) -> str:
+    """'preparation' (Phase 1, interactive) or 'conversion' (gate and Phase 2, autonomous) for a checkpoint step."""
+    return "preparation" if step in PREPARATION_STEPS else "conversion"
+
+
+PROGRESS_FILES = {"jobs.csv", "checkpoint.yml", "components.yml"}
 JOBS_CSV_FIELDS = ["talend_job", "job_key", "owner", "status", "notes"]
 
-PATTERN_RX = re.compile(r"^pattern_\d{2}$")
+WAVE_RX = re.compile(r"^wave_\d{2}$")
 SNAKE_RX = re.compile(r"^[a-z][a-z0-9_]*$")
 # Common job parameters and their required default (None = the job key).
 COMMON_PARAMS = {
@@ -49,34 +77,34 @@ def load_yaml(path):
         return yaml.safe_load(fh) or {}
 
 
-# ---------- patterns and notebooks ----------
+# ---------- waves and notebooks ----------
 
-def pattern_dirs() -> list:
-    """migration/pattern_NN/ folders."""
+def wave_dirs() -> list:
+    """migration/wave_NN/ folders."""
     if not MIGRATION.is_dir():
         return []
-    return sorted(p for p in MIGRATION.iterdir() if p.is_dir() and PATTERN_RX.match(p.name))
+    return sorted(p for p in MIGRATION.iterdir() if p.is_dir() and WAVE_RX.match(p.name))
 
 
 def inventory_rows() -> list:
-    """All rows of every migration/pattern_NN/jobs.csv, each with `pattern` and `source` (file:line) added."""
+    """All rows of every migration/wave_NN/progress/jobs.csv, each with `wave` and `source` (file:line) added."""
     rows = []
-    for folder in pattern_dirs():
+    for folder in wave_dirs():
         path = folder / JOBS_CSV
         if path.is_file():
             with open(path, newline="") as fh:
                 for i, r in enumerate(csv.DictReader(fh), 2):
-                    rows.append({**r, "pattern": folder.name, "source": f"{rel(path)}:{i}"})
+                    rows.append({**r, "wave": folder.name, "source": f"{rel(path)}:{i}"})
     return rows
 
 
-def pattern_ids() -> list:
-    """Pattern ids that have a notebook folder, a migration folder or a job file."""
+def wave_ids() -> list:
+    """Wave ids that have a notebook folder, a migration folder or a job file."""
     ids = set()
     for base in (NOTEBOOKS, MIGRATION):
         if base.is_dir():
-            ids |= {p.name for p in base.iterdir() if p.is_dir() and PATTERN_RX.match(p.name)}
-    ids |= {job_pattern(f) for f in job_files() if job_pattern(f)}
+            ids |= {p.name for p in base.iterdir() if p.is_dir() and WAVE_RX.match(p.name)}
+    ids |= {job_wave(f) for f in job_files() if job_wave(f)}
     return sorted(ids)
 
 
@@ -93,17 +121,17 @@ def notebooks_in(folder: Path) -> list:
     return sorted(p for p in folder.rglob("*") if p.is_file() and is_notebook(p)) if folder.is_dir() else []
 
 
-def pattern_notebooks(pattern: str) -> list:
-    return notebooks_in(NOTEBOOKS / pattern)
+def wave_notebooks(wave: str) -> list:
+    return notebooks_in(NOTEBOOKS / wave)
 
 
-def all_pattern_notebooks() -> list:
-    return [nb for pid in pattern_ids() for nb in pattern_notebooks(pid)]
+def all_wave_notebooks() -> list:
+    return [nb for pid in wave_ids() for nb in wave_notebooks(pid)]
 
 
-def pattern_modules(pattern: str) -> list:
-    """Plain Python helper modules (not notebooks) kept next to a pattern's notebooks."""
-    folder = NOTEBOOKS / pattern
+def wave_modules(wave: str) -> list:
+    """Plain Python helper modules (not notebooks) kept next to a wave's notebooks."""
+    folder = NOTEBOOKS / wave
     return sorted(p for p in folder.rglob("*.py") if not is_notebook(p)) if folder.is_dir() else []
 
 
@@ -179,8 +207,8 @@ def job_stem(path: Path) -> str:
     return name[: -len(".job.yml")] if name.endswith(".job.yml") else path.stem
 
 
-def job_pattern(path: Path):
-    m = re.match(r"^(pattern_\d{2})_", path.name)
+def job_wave(path: Path):
+    m = re.match(r"^(wave_\d{2})_", path.name)
     return m.group(1) if m else None
 
 
@@ -197,3 +225,57 @@ def resolve_notebook(job_file: Path, notebook_path: str):
     p = (job_file.parent / notebook_path).resolve()
     candidates = [p] if p.suffix else [p.with_suffix(".ipynb"), p.with_suffix(".py")]
     return next((c for c in candidates if c.is_file()), None)
+
+
+# ---------- git (branch rules: conventions.md, Git and environments) ----------
+
+MAIN = "origin/main"
+_STAMP = r"(?P<stamp>\d{8}-\d{4})"  # branch creation time, UTC; several sessions may continue one branch
+MIGRATE_RX = re.compile(rf"^migrate/(?P<wave>wave_\d{{2}})/{_STAMP}$")
+SHARED_RX = re.compile(rf"^shared/(?P<topic>[a-z0-9][a-z0-9-]{{0,39}})/{_STAMP}$")
+
+
+def parse_branch(name: str):
+    """Regex match for a valid migrate/ or shared/ branch name with a real UTC timestamp, else None."""
+    m = MIGRATE_RX.match(name or "") or SHARED_RX.match(name or "")
+    if not m:
+        return None
+    try:
+        datetime.datetime.strptime(m.group("stamp"), "%Y%m%d-%H%M")
+    except ValueError:
+        return None
+    return m
+
+
+def git(*args):
+    """stdout of a git command in the bundle root, or None if git is unavailable or the command fails."""
+    try:
+        r = subprocess.run(["git", "-C", str(ROOT), *args], capture_output=True, text=True, timeout=60)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    return r.stdout.strip() if r.returncode == 0 else None
+
+
+def current_branch():
+    """Current branch, or None outside a git checkout. In GitHub Actions HEAD is detached, so fall back
+    to the PR head branch (GITHUB_HEAD_REF) or the pushed branch (GITHUB_REF_NAME)."""
+    branch = git("rev-parse", "--abbrev-ref", "HEAD")
+    if branch == "HEAD":
+        branch = os.environ.get("GITHUB_HEAD_REF") or os.environ.get("GITHUB_REF_NAME") or "HEAD"
+    return branch
+
+
+def shared_base(branch: str) -> str:
+    """What a branch's own changes are measured against: the unmerged shared/... branch (local or origin)
+    merged into it - the closest one that is an ancestor of HEAD and ahead of main - else origin/main.
+    PRs are not stacked (all target main); this only keeps merged-in shared commits out of ownership checks."""
+    refs = git("for-each-ref", "--format=%(refname:short)", "refs/heads/shared", "refs/remotes/origin/shared") or ""
+    best, best_ahead = MAIN, 0
+    for ref in refs.splitlines():
+        name = ref.removeprefix("origin/")
+        if not ref or name == branch or git("merge-base", "--is-ancestor", ref, "HEAD") is None:
+            continue
+        ahead = int(git("rev-list", "--count", f"{MAIN}..{ref}") or 0)
+        if ahead > best_ahead:
+            best, best_ahead = ref, ahead
+    return best

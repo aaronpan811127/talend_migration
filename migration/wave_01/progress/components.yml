@@ -1,12 +1,13 @@
-# Status of every Talend component in this pattern. Checked by tests/static/test_components.py.
-# Field reference: skills/talend-pattern-migration/references/conventions.md#component-status-file
+# Status of every Talend component in this wave. Checked by tests/static/test_components.py.
+# Field reference: .claude/skills/talend-wave-migration/references/conventions.md#component-status-file
 #
 # mapping: standard   - follows a row of references/component-mapping.md
 #          manual     - no standard mapping; hand-written (needs reviewed_by once resolved)
 #          not_needed - no Databricks equivalent required (say why in implementation)
 #          unsupported- no migration path yet (cannot be resolved)
-# status:  resolved | needs_input | deferred   (needs_input / deferred need a reason)
-pattern: pattern_01
+# status:  planned | resolved | needs_input | deferred   (needs_input / deferred need a reason)
+# converted_by (resolved): operator | script:<name> | llm   (llm needs mapping: manual - conventions, Deterministic first)
+wave: wave_01
 components:
   - name: tS3Connection_1
     type: tS3Connection
@@ -21,6 +22,7 @@ components:
     notebook: 01_extract_load
     cell: "Extract: read landed files from S3"
     status: resolved
+    converted_by: operator
     semantic_deltas:
       - Column types are inferred as strings; Talend applied its schema types on read.
 

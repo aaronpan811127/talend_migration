@@ -1,84 +1,36 @@
 # talend_migration
 
-Declarative Automation Bundle for migrating Talend jobs (13 job patterns) to Databricks.
+Declarative Automation Bundle for migrating Talend jobs to Databricks, wave by wave. A **wave** (`wave_NN`) is a set of Talend jobs migrated together - grouped by job pattern, by dependencies, or by any other rule that suits the work.
+
+How the work is done - phases, Git, hand-over, Snowflake rules, review - is in the skills, and their rules in [conventions.md](.claude/skills/talend-wave-migration/references/conventions.md). This README only says what's where and how to get started.
 
 ## Layout
 
 ```
 talend_migration/
-├── databricks.yml                 # bundle config, variables, dev/prod targets
-├── pytest.ini, requirements-dev.txt  # test config and local/CI test dependencies
-├── AGENTS.md, CLAUDE.md           # instructions for other coding agents (Claude Code, Codex, Omnigent, ...)
-├── src/operators/                 # reusable Python primitives
-│   ├── config.py                  # SnowflakeConfig / JdbcConfig loaded from secret scopes
-│   ├── readers.py                 # read_files (S3/Volumes), read_table, read_jdbc, read_snowflake
-│   ├── writers.py                 # write_files, write_delta (append/merge), write_snowflake, write_jdbc
-│   ├── snowflake.py               # SnowflakeClient, call_procedure (stored procedures, bound params)
-│   └── validation.py              # compare_dataframes, run_from_config (Talend vs Databricks reconciliation)
-├── notebooks/
-│   ├── pattern_01/                # one folder per job family (pattern_01..pattern_13)
-│   │   ├── 01_extract_load        #   one notebook per job task, in run order
-│   │   └── 02_transform
-│   └── validate_pattern           # runs migration/<pattern>/validation.yml
-├── resources/jobs/
-│   └── pattern_01_example.job.yml # one file per migrated Talend job
-├── tests/                         # see tests/README.md
-│   ├── run_tests                  # notebook: runs pytest on Databricks
-│   ├── static/                    # static checks on code and configs (all patterns, no Spark)
-│   ├── unit/operators/            # unit tests for src/operators
-│   └── patterns/pattern_NN/       # tests owned by each pattern owner
-├── migration/
-│   └── pattern_NN/
-│       ├── jobs.csv               # this pattern's inventory: Talend job -> job key -> owner -> status
-│       ├── talend/                # Talend .item exports for this family
-│       ├── spec.md                # flow, parameters, Snowflake objects, open questions
-│       ├── components.yml         # status of every Talend component (resolved / needs_input / deferred)
-│       ├── validation.yml         # reconciliation checks
-│       └── validation_results.md  # recorded results
-└── skills/                        # Genie Code skills for the agentic workflow
-    ├── talend-pattern-migration/  # read exports -> set up files -> spec -> convert -> job YAMLs -> review checklist
-    │   └── references/            # conventions, component mapping, notebook template
-    └── talend-migration-validation/  # review checklist -> dev run -> reconcile -> record
+├── databricks.yml          # bundle config, variables, dev/prod targets
+├── AGENTS.md, CLAUDE.md    # entry point for coding agents
+├── .claude/skills/         # the skills: talend-wave-migration (with conventions), talend-migration-validation
+├── src/operators/          # reusable Python primitives: readers, writers, Snowflake, validation
+├── notebooks/wave_NN/      # one notebook per job task; notebooks/validate_wave runs a wave's validation
+├── resources/jobs/         # one job YAML per migrated Talend job
+├── migration/wave_NN/      # everything else about a wave (spec, prompt, inputs, progress, validation, ...)
+└── tests/                  # static, unit and per-wave tests - see tests/README.md
 ```
 
-## Working in parallel
+The package is named `operators` rather than `operator` so it doesn't shadow Python's built-in module.
 
-There is no automatic Talend-to-Databricks converter. Each developer works out the conversion for their own pattern with Genie Code, using the conventions, component mapping and notebook template in `skills/talend-pattern-migration/references/`. Reusable findings (new operators, new mappings) go back as shared changes.
+## Getting started
 
-1. Each session (an Omnigent sandbox session, or you in Genie Code) gets its own clone of `https://github.com/aaronpan811127/talend_migration` and its own branches, named after the session: `migrate/pattern_NN/<YYYYMMDD-HHMM>-<session>` and, if shared files must change, `shared/<topic>/<YYYYMMDD-HHMM>-<session>` (UTC). In Omnigent, clone inside the sandbox; in Genie Code, use your own Git folder. No worktrees, and never share a clone.
-2. In Genie Code, open Customizations > Skills > New > Add from workspace folder and pick `<your clone>/skills`. Both skills then load automatically. Other coding agents (Claude Code, Codex, Omnigent sub-agents) read `AGENTS.md`, which points them to the same skills.
-3. Claim your pattern by creating `migration/pattern_NN/jobs.csv` (one file per pattern, so owners never conflict), put the Talend exports in `migration/pattern_NN/talend/`, and ask Genie Code to "migrate pattern_NN".
-4. The migration branch changes only your pattern's files - `tests/static/test_git_ownership.py` fails it otherwise. Changes to `src/operators`, `databricks.yml`, `skills/` or other shared files go on the session's shared branch, and the migration branch is stacked on it. See `skills/talend-pattern-migration/references/conventions.md` (Git and environments).
-5. Run `tests/run_tests` (or `pytest tests/static tests/patterns/pattern_NN`) and fix failures before deploying.
-6. Deploy with `--target dev` only. Each deploy lands in a lane (default `main`) with its own folder, job names and Snowflake schema; parallel agents add `--var lane=pattern_NN`.
-7. Ask Genie Code to "validate pattern_NN". The agent pushes its branches and opens stacked PRs: the shared PR into `main`, and the migration PR into the shared branch (or into `main` if there's no shared change). A human reviews and merges them, bottom first.
+* **In Genie Code:** clone the repo into your own Git folder ([Working copy](.claude/skills/talend-wave-migration/references/conventions.md#working-copy)), add the skills (Customizations > Skills > New > Add from workspace folder, pick `<your clone>/.claude/skills`), then ask Genie Code to "migrate wave_NN".
+* **With a coding agent** (Omnigent, Claude Code, Codex, ...): start a session and paste the `## Prompt` block of `migration/wave_NN/prompt.md`; the agent follows `AGENTS.md`. To continue an earlier session instead, see [Resuming a previous session](.claude/skills/talend-wave-migration/references/conventions.md#resuming-a-previous-session).
+* **New wave:** the migration skill sets up its files from `wave_01`. Each wave starts with an interactive preparation phase before it runs on its own ([Phases](.claude/skills/talend-wave-migration/references/conventions.md#phases)).
 
-The package is named `operators` rather than `operator` so it doesn't shadow Python's built-in `operator` module.
-
-## How it fits together
-
-* Each **job YAML** sets job-level `parameters` (source path, target table, procedure name, and so on) and has one task per notebook in its **pattern folder**, chained with `depends_on`.
-* Each **pattern notebook** reads the parameters it needs as widgets, adds `src/` to `sys.path` (`src_path` defaults to `${workspace.file_path}/src`), and chains **operators** together.
-* To add a Talend job, copy a job YAML and change its parameters. To add a job family, create `notebooks/pattern_NN/` starting from the notebooks in `notebooks/pattern_01/`.
-
-## Prerequisites
+## Prerequisites (one-time setup)
 
 * Snowflake secret scope (default `snowflake-dev`) with keys `account`, `user`, `password`, `role`, `warehouse`, `database`.
-* Your own Snowflake shadow schema `MIGRATION_DEV_<short_name>_<lane>` in the dev database (e.g. `MIGRATION_DEV_aaron_pan_main`, plus `MIGRATION_DEV_aaron_pan_pattern_NN` for each parallel agent lane). Dev jobs write there, so parallel developers and agents don't overwrite each other.
+* A Snowflake shadow schema per developer and lane in the dev database ([Snowflake in dev](.claude/skills/talend-wave-migration/references/conventions.md#snowflake-in-dev)).
 * Access to the S3 landing bucket through a Unity Catalog external location.
 * Update the `CHANGE-ME` values and workspace hosts in `databricks.yml`.
 
-## Deploy
-
-```
-pytest tests/static
-databricks bundle validate --target dev
-databricks bundle deploy --target dev                  # lane main
-databricks bundle run pattern_01_example --target dev
-
-# a parallel agent working on pattern_01
-databricks bundle deploy --target dev --var lane=pattern_01
-databricks bundle run pattern_01_example --target dev --var lane=pattern_01
-```
-
-Prod is deployed only from `main`, after PR review.
+Deploying (dev only, one lane per wave) and testing: [Deploying](.claude/skills/talend-wave-migration/references/conventions.md#deploying) and `tests/README.md`. Prod is deployed only from `main`, after PR review.
