@@ -233,6 +233,18 @@ def resolve_notebook(job_file: Path, notebook_path: str):
 # ---------- git (branch rules: conventions.md, Git and environments) ----------
 
 MAIN = "origin/main"
+# Toolkit a wave branch may change for its wave (conventions.md, Branch-local toolkit). conventions.md holds the
+# acceptance criteria, so it is not toolkit: it changes only on a shared branch with separate approval.
+TOOLKIT_GLOBS = [".claude/skills/*/SKILL.md", ".claude/skills/*/references/*", ".claude/skills/*/scripts/*",
+                 "tests/unit/scripts/*"]
+NOT_TOOLKIT = {".claude/skills/talend-wave-migration/references/conventions.md"}
+
+
+def is_toolkit(path: str) -> bool:
+    import fnmatch
+    return path not in NOT_TOOLKIT and any(fnmatch.fnmatch(path, g) for g in TOOLKIT_GLOBS)
+
+
 _STAMP = r"(?P<stamp>\d{8}-\d{4})"  # branch creation time, UTC; several sessions may continue one branch
 MIGRATE_RX = re.compile(rf"^migrate/(?P<wave>wave_\d{{2}})/{_STAMP}$")
 SHARED_RX = re.compile(rf"^shared/(?P<topic>[a-z0-9][a-z0-9-]{{0,39}})/{_STAMP}$")

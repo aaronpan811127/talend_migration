@@ -6,9 +6,13 @@ import re
 
 import pytest
 
-from project import CHECKPOINT, COMPONENTS, MAIN, STEPS, current_branch, inventory_rows, load_yaml, parse_branch, wave_dirs, shared_base, warn
+from project import CHECKPOINT, COMPONENTS, MAIN, STEPS, current_branch, git, is_toolkit, inventory_rows, load_yaml, parse_branch, wave_dirs, shared_base, warn
 
-REQUIRED = {"wave", "branch", "depends_on", "prs", "step", "updated", "done", "next", "sessions", "attempts", "max_attempts"}
+REQUIRED = {"wave", "branch", "depends_on", "prs", "step", "updated", "done", "next", "sessions", "attempts", "max_attempts",
+            "toolkit"}
+# The effective toolkit (conventions, Branch-local toolkit): main's version adopted + branch-local changes.
+TOOLKIT_FIELDS = {"base", "adopted_at", "changes"}
+TOOLKIT_CHANGE_FIELDS = {"path", "commit", "by", "at", "why", "revalidated"}
 FIELDS = REQUIRED | {"blocked_on", "notes"}
 RETRY_LIMIT_PREFIX = "retry limit reached"
 # Usage an agent session reports (conventions, Cost and performance); numbers may be null if the harness doesn't say.
@@ -17,10 +21,25 @@ USAGE_FIELDS = {"started", "duration_min", *USAGE_COUNTS}
 # Session ids are kept so a later session can be resumed (claude --resume) or forked (omnigent run --fork).
 SESSION_IDS = ("omnigent_session_id", "claude_session_id")
 SESSION_REQUIRED = {*SESSION_IDS, "harness", "by", "at", "summary"}
-SESSION_FIELDS = SESSION_REQUIRED | {"host", "url", "usage"}
+SESSION_FIELDS = SESSION_REQUIRED | {"host", "url", "usage", "instructions"}
+# The instruction commit a session ran on (conventions, Instruction changes): an abbreviated or full git sha.
+SHA_RX = re.compile(r"^[0-9a-f]{7,40}$")
 NO_ID_HARNESSES = {"genie-code", "manual"}  # sessions with nothing to resume
 TIME_FMT = "%Y-%m-%dT%H:%MZ"
 PR_RX = re.compile(r"^(#?\d+|https://github\.com/[^/\s]+/[^/\s]+/pull/\d+)$")
+
+
+def _instructions_problems(i, s, folder) -> list:
+    """An agent session records the instruction commit it ran on; an unknown commit only warns (unpushed branch)."""
+    sha = s.get("instructions")
+    if sha is None:
+        return [f"entry {i}: agent sessions record instructions - the instruction commit they ran on "
+                f"(git log -1 --format=%h -- .claude/skills AGENTS.md CLAUDE.md; conventions, Instruction changes)"]
+    if not SHA_RX.match(str(sha)):
+        return [f"entry {i}: instructions must be a git commit sha (7-40 hex characters), got {sha!r}"]
+    if git("rev-parse", "--verify", "--quiet", f"{sha}^{{commit}}") is None:
+        warn(f"{folder.name} sessions entry {i}: instructions commit {sha} is not in this clone (fetch, or an unpushed branch?)")
+    return []
 
 
 def _usage_problems(i, s, folder) -> list:
@@ -149,6 +168,7 @@ class TestCheckpoint:
                 warn(f"{folder.name} sessions entry {i}: claude_session_id without host - claude --resume only works there")
             if harness and harness not in NO_ID_HARNESSES:
                 problems += _usage_problems(i, s, folder)
+                problems += _instructions_problems(i, s, folder)
             if s.get("url") and not str(s["url"]).startswith("https://"):
                 problems.append(f"entry {i}: url must be an https link to the session")
             try:
@@ -176,6 +196,47 @@ class TestCheckpoint:
             assert flagged, f"attempts reached max_attempts ({limit}): add '{RETRY_LIMIT_PREFIX}: <why>' to blocked_on"
         elif flagged:
             warn(f"{folder.name}: blocked_on says the retry limit was reached but attempts is {attempts} of {limit}")
+
+    def test_toolkit(self, folder):
+        """toolkit: base (a commit), adopted_at (UTC), changes - each a recorded toolkit file with provenance and
+        the validation rerun after it."""
+        tk = _load(folder).get("toolkit")
+        assert isinstance(tk, dict) and set(tk) == TOOLKIT_FIELDS, \
+            f"toolkit must have exactly {sorted(TOOLKIT_FIELDS)} (conventions, Branch-local toolkit), got {tk!r}"
+        problems = []
+        if not SHA_RX.match(str(tk.get("base"))):
+            problems.append(f"toolkit.base must be the commit of main's toolkit you adopted, got {tk.get('base')!r}")
+        elif git("rev-parse", "--verify", "--quiet", f"{tk['base']}^{{commit}}") is None:
+            warn(f"{folder.name}: toolkit.base {tk['base']} is not in this clone (fetch?)")
+        try:
+            datetime.datetime.strptime(str(tk.get("adopted_at")), TIME_FMT)
+        except ValueError:
+            problems.append(f"toolkit.adopted_at must be UTC YYYY-MM-DDTHH:MMZ, got {tk.get('adopted_at')!r}")
+        changes = tk.get("changes")
+        if not isinstance(changes, list):
+            problems.append("toolkit.changes must be a list (empty if none)")
+            changes = []
+        times = []
+        for j, c in enumerate(changes, 1):
+            if not isinstance(c, dict) or set(c) != TOOLKIT_CHANGE_FIELDS:
+                problems.append(f"toolkit.changes[{j}] needs exactly {sorted(TOOLKIT_CHANGE_FIELDS)}")
+                continue
+            if not is_toolkit(str(c["path"])):
+                problems.append(f"toolkit.changes[{j}]: {c['path']} is not a toolkit file - acceptance criteria and "
+                                f"shared defaults change only on a shared branch")
+            if not SHA_RX.match(str(c["commit"])):
+                problems.append(f"toolkit.changes[{j}]: commit must be a git sha, got {c['commit']!r}")
+            if not str(c["by"] or "").strip() or not str(c["why"] or "").strip():
+                problems.append(f"toolkit.changes[{j}]: by and why are required (provenance)")
+            rv = c["revalidated"]
+            if not (isinstance(rv, list) and rv and all(isinstance(x, str) and x.strip() for x in rv)):
+                problems.append(f"toolkit.changes[{j}]: revalidated must list the checks rerun after the change")
+            try:
+                times.append(datetime.datetime.strptime(str(c["at"]), TIME_FMT))
+            except ValueError:
+                problems.append(f"toolkit.changes[{j}]: at must be UTC YYYY-MM-DDTHH:MMZ, got {c['at']!r}")
+        assert not problems, problems
+        assert times == sorted(times), "toolkit.changes must be oldest first (append new changes at the end)"
 
     def test_step_matches_jobs_csv(self, folder):
         cp, statuses = _load(folder), _statuses(folder.name)

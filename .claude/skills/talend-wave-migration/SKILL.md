@@ -14,7 +14,7 @@ There is no upfront converter. A wave runs in two phases ([Phases](references/co
 
 In both phases: convert deterministically wherever you can - operators and mapping-table rows first, then scripts, and LLM-written code only where neither covers it ([Deterministic first](references/conventions.md#deterministic-first)). And report what each session used ([Cost and performance](references/conventions.md#cost-and-performance)).
 
-Follow the conventions and mapping references below. Use the scripts listed under [Scripts](#scripts) where they fit. When logic from this wave would help other waves, make it a script in this skill's `scripts/` folder on a shared branch ([Reusable scripts](references/conventions.md#reusable-scripts)).
+Follow the conventions and mapping references below. Use the scripts listed under [Scripts](#scripts) where they fit. When this wave needs a better mapping row, reference or script, you may change the toolkit on the wave's branch, recording each change and rerunning the affected validation ([Branch-local toolkit](references/conventions.md#branch-local-toolkit)); acceptance criteria and shared defaults need a separate shared PR.
 
 Read before starting:
 * [references/conventions.md](references/conventions.md) - **the single source of the rules**: ownership, Git, checkpoint, decisions, resume and hand-over, Snowflake, review checklist, definition of done. **Always read.** This skill only adds the migration steps and what is specific to Genie Code; it links to conventions instead of repeating it.
@@ -40,6 +40,7 @@ Reusable helpers in `scripts/` (rules: [Reusable scripts](references/conventions
   * Phase 1: ask the user before creating a branch, committing or pushing. Phase 2: commit and push as in the conventions without asking, and list what you committed in your summary.
   * Genie Code can't reach GitHub: ask the user to paste PR comments during the resume.
   * Your `sessions` entry has `harness: genie-code`, `omnigent_session_id: null`, `claude_session_id: null`, `by: <user's email>`.
+* Note the instruction commit you start on. Take in a newer toolkit from `main` only at a checkpoint (session start or hand-over), then reread the changed files and record it - an edited skill doesn't reach you otherwise; for important changes, hand over to a fresh session ([Instruction changes](references/conventions.md#instruction-changes)).
 * Keep [the checkpoint](references/conventions.md#checkpoint) current after every step below, and record what the user decides in [Decisions](references/conventions.md#decisions).
 
 ## Step 1 - Read the Talend exports
@@ -113,7 +114,7 @@ One file per Talend job: `resources/jobs/<wave>_<talend_job_snake>.job.yml`, job
 ## Do not
 
 * Break the Git rules in [PRs](references/conventions.md#prs) (no commits to `main`, no force-push or rebasing pushed branches, only this wave's branches).
-* Edit another wave's files, `databricks.yml`, `src/operators/*`, the shared tests (`tests/static`, `tests/unit`, `tests/project.py`, `tests/conftest.py`), or the skills, unless the user explicitly says this is a shared change.
+* Edit another wave's files, or acceptance criteria and shared defaults - `conventions.md`, `databricks.yml`, `src/operators/*`, the shared tests (`tests/static`, `tests/unit/operators`, `tests/project.py`, `tests/conftest.py`) - unless the user explicitly says this is a shared change. Toolkit files (skills, references, scripts) only as [Branch-local toolkit](references/conventions.md#branch-local-toolkit) changes.
 * Weaken or skip a static test to make it pass. If a rule doesn't fit your wave, raise it as a shared change.
 * Deploy to `prod` or unpause schedules.
 * Write to Snowflake objects that the Talend job writes in production. Dev runs must target the shadow schema set in the job parameters.

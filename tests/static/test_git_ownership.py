@@ -1,8 +1,10 @@
 """Branch rules from conventions.md (Git and environments), checked with git.
 
 * Branch names: migrate/wave_NN/<YYYYMMDD-HHMM> and shared/<topic>/<YYYYMMDD-HHMM> (UTC creation time).
-* A migrate branch may only change its wave's files, compared with origin/main. Commits from an
-  unmerged shared/... branch it merged in (it depends on that shared PR) are not counted.
+* A migrate branch may only change its wave's files and toolkit files (skills, references except
+  conventions.md, skill scripts and their unit tests), compared with origin/main; every toolkit file it
+  changes must be recorded in its checkpoint's toolkit.changes (provenance). Commits from an unmerged
+  shared/... branch it merged in (it depends on that shared PR) are not counted.
 * A shared branch touching wave files is a warning.
 Skipped when git or origin/main isn't available.
 """
@@ -10,7 +12,7 @@ import fnmatch
 
 import pytest
 
-from project import MAIN, current_branch, git, parse_branch, shared_base, warn
+from project import CHECKPOINT, MAIN, MIGRATION, current_branch, git, is_toolkit, load_yaml, parse_branch, shared_base, warn
 
 
 def owned_globs(wave: str) -> list:
@@ -71,10 +73,31 @@ def test_wave_branch_only_changes_its_wave():
         pytest.skip("not a migrate/... branch")
     _require_main()
     wave, base = m.group("wave"), shared_base(branch)
-    outside = [f for f in _changed_files(base) if not is_owned(f, owned_globs(wave))]
+    outside = [f for f in _changed_files(base) if not is_owned(f, owned_globs(wave)) and not is_toolkit(f)]
     assert not outside, (
-        f"{branch} may only change {wave}'s files (compared with {base}). Put shared changes on a "
-        f"shared/<topic>/... branch with its own PR (merge it in here if you need it): {outside}"
+        f"{branch} may only change {wave}'s files and toolkit files (compared with {base}). Acceptance criteria "
+        f"and shared defaults need a shared/<topic>/... branch with its own PR and approval: {outside}"
+    )
+
+
+def test_toolkit_changes_recorded():
+    """Provenance: every toolkit file the migrate branch changes is listed in its checkpoint's toolkit.changes."""
+    branch = _branch()
+    m = parse_branch(branch)
+    if not (m and branch.startswith("migrate/")):
+        pytest.skip("not a migrate/... branch")
+    _require_main()
+    wave = m.group("wave")
+    changed = {f for f in _changed_files(shared_base(branch)) if is_toolkit(f)}
+    if not changed:
+        pytest.skip("no toolkit files changed on this branch")
+    cp_path = MIGRATION / wave / CHECKPOINT
+    toolkit = (load_yaml(cp_path).get("toolkit") or {}) if cp_path.is_file() else {}
+    recorded = {str(c.get("path")) for c in toolkit.get("changes") or [] if isinstance(c, dict)}
+    missing = sorted(changed - recorded)
+    assert not missing, (
+        f"{branch} changes toolkit files not recorded in {wave}'s checkpoint toolkit.changes "
+        f"(path, commit, by, at, why, revalidated - conventions, Branch-local toolkit): {missing}"
     )
 
 
@@ -114,10 +137,31 @@ def test_branch_name_format(name, ok):
     ("notebooks/wave_02/01_x.ipynb", "wave_01", False),
     ("resources/jobs/wave_010_x.job.yml", "wave_01", False),
     ("src/operators/readers.py", "wave_01", False),
-    (".claude/skills/talend-wave-migration/scripts/parse_item.py", "wave_01", False),  # scripts are shared
+    (".claude/skills/talend-wave-migration/scripts/parse_item.py", "wave_01", False),  # toolkit, not wave-owned
     ("databricks.yml", "wave_01", False),
     ("AGENTS.md", "wave_01", False),
 ])
 def test_owned_globs(path, wave, expected):
     """Guards the ownership globs themselves."""
     assert is_owned(path, owned_globs(wave)) is expected
+
+
+@pytest.mark.parametrize("path,expected", [
+    (".claude/skills/talend-wave-migration/SKILL.md", True),
+    (".claude/skills/talend-wave-migration/references/component-mapping.md", True),
+    (".claude/skills/talend-wave-migration/references/notebook-template.md", True),
+    (".claude/skills/talend-wave-migration/scripts/parse_item.py", True),
+    (".claude/skills/talend-migration-validation/scripts/compare.py", True),
+    ("tests/unit/scripts/test_parse_item.py", True),
+    (".claude/skills/talend-wave-migration/references/conventions.md", False),  # acceptance criteria
+    ("tests/static/test_checkpoint.py", False),
+    ("tests/project.py", False),
+    ("tests/unit/operators/test_readers.py", False),
+    ("src/operators/readers.py", False),
+    ("databricks.yml", False),
+    ("AGENTS.md", False),
+    (".github/workflows/static-tests.yml", False),
+])
+def test_toolkit_globs(path, expected):
+    """Guards the toolkit / acceptance split (conventions.md, Branch-local toolkit)."""
+    assert is_toolkit(path) is expected
