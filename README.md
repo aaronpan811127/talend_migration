@@ -10,10 +10,11 @@ How the work is done - phases, Git, hand-over, Snowflake rules, review - is in t
 talend_migration/
 ├── databricks.yml          # bundle config, variables, dev/prod targets
 ├── AGENTS.md, CLAUDE.md    # entry point for coding agents
-├── .claude/skills/         # the skills: talend-wave-migration (with conventions), talend-migration-validation
+├── .claude/skills/         # the skills: talend-migration-discovery, talend-wave-migration (with conventions), talend-migration-validation
 ├── src/operators/          # reusable Python primitives: readers, writers, Snowflake, validation
 ├── notebooks/wave_NN/      # one notebook per job task; notebooks/validate_wave runs a wave's validation
 ├── resources/jobs/         # one job YAML per migrated Talend job
+├── migration/discovery/    # estate inventory, dependencies, risks and the approved wave plan (a DAG of waves)
 ├── migration/wave_NN/      # everything else about a wave (spec, prompt, decisions, inputs, progress, validation, ...)
 └── tests/                  # static, unit and per-wave tests - see tests/README.md
 ```
@@ -22,9 +23,11 @@ The package is named `operators` rather than `operator` so it doesn't shadow Pyt
 
 ## Getting started
 
+* **First, discovery:** before any wave, ask Genie Code (or a coding agent) to "discover the Talend estate" with the `talend-migration-discovery` skill: export all Talend jobs, inventory them, score complexity with the Lakebridge Analyzer, map dependencies, and approve a wave plan in `migration/discovery/`. Waves then start from that plan.
+
 * **In Genie Code:** clone the repo into your own Git folder ([Working copy](.claude/skills/talend-wave-migration/references/conventions.md#working-copy)), add the skills (Customizations > Skills > New > Add from workspace folder, pick `<your clone>/.claude/skills`), then ask Genie Code to "migrate wave_NN".
 * **With a coding agent** (Omnigent, Claude Code, Codex, ...): start a session and paste the `## Prompt` block of `migration/wave_NN/prompt.md`; the agent follows `AGENTS.md`. To continue an earlier session instead, see [Resuming a previous session](.claude/skills/talend-wave-migration/references/conventions.md#resuming-a-previous-session).
-* **New wave:** the migration skill sets up its files from `wave_01`. Each wave starts with an interactive preparation phase before it runs on its own ([Phases](.claude/skills/talend-wave-migration/references/conventions.md#phases)).
+* **New wave:** start a wave the plan marks ready (`check_wave_plan.py --ready`); the migration skill sets up its files from `wave_01` and the wave's plan entry. Each wave starts with an interactive preparation phase before it runs on its own ([Phases](.claude/skills/talend-wave-migration/references/conventions.md#phases)).
 
 ## Prerequisites (one-time setup)
 

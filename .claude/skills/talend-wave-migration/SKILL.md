@@ -58,13 +58,13 @@ Compare the jobs in the wave. If one has a different component flow, report it -
 
 ## Step 2 - Set up the wave files (first time only)
 
-Skip if `<root>/notebooks/<wave>/` already exists. Never overwrite existing files. Using `wave_01` as the starting point, create:
+Skip if `<root>/notebooks/<wave>/` already exists. Never overwrite existing files. Start only a wave that `check_wave_plan.py --ready` lists (approved plan, upstream waves done - the `talend-migration-discovery` skill); its jobs and grouping come from its entry in `migration/discovery/wave_plan.yml`. Using `wave_01` as the starting point, create:
 
 * `notebooks/<wave>/` - one notebook per job task (`01_<step>`, `02_<step>` ...), based on the notebooks in `notebooks/wave_01/` and retitled. Decide the split from the Talend subjobs (see notebook-template.md).
 * `tests/waves/<wave>/test_<wave>_*.py` - start from `tests/waves/wave_01/test_wave_01.py`.
 * `resources/jobs/<wave>_<talend_job_snake>.job.yml` - one per Talend job, based on `resources/jobs/wave_01_example.job.yml`, with the job key, name and tags from conventions.
 * `migration/<wave>/` - the wave folder ([Wave folder](references/conventions.md#wave-folder)), based on wave_01's with placeholders reset: `spec.md`, `decisions/decisions.md` (empty table) and `decisions/open_questions.md`, `prompt.md` (wave id, lane and notes changed - ask the user whether the wave may deploy), `inputs/`, `progress/components.yml` and `progress/checkpoint.yml`, `validation/validation.yml`, `scripts/README.md`, `learnings/learnings.md`.
-* `migration/<wave>/progress/jobs.csv` (header `talend_job,job_key,owner,status,notes`) with a row per Talend job (`status` = `analyzing`).
+* `migration/<wave>/progress/jobs.csv` (header `talend_job,job_key,owner,status,notes`) with a row per job in the wave's plan entry - exactly those jobs (`status` = `analyzing`). Copy the plan entry's `grouping` into the spec's "Why these jobs are one wave", and each job's export from the discovery export location into `inputs/`.
 
 Show the developer the list of files before creating them.
 

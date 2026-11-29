@@ -19,6 +19,7 @@ JOBS = ROOT / "resources" / "jobs"
 SKILLS = ROOT / ".claude" / "skills"
 CONVENTIONS = SKILLS / "talend-wave-migration" / "references" / "conventions.md"
 MIGRATION = ROOT / "migration"  # one migration/wave_NN/ folder per wave
+DISCOVERY = MIGRATION / "discovery"  # estate inventory, dependencies and the wave plan (talend-migration-discovery skill)
 # Wave folder layout (conventions.md, Wave folder); paths relative to migration/wave_NN/.
 SPEC = "spec.md"                              # design: scope, grouping, flow, parameters, Snowflake objects
 DECISIONS = "decisions/decisions.md"          # the decision log, incl. the gate sign-off
