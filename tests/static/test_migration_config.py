@@ -12,6 +12,10 @@ from project import (
 )
 
 VALIDATION_ENTRIES = {"validation.yml", "results.md", "reports"}
+# Procedure text that belongs in AGENTS.md / conventions.md, not in a wave's prompt.
+PROMPT_NOT_HERE = ["--var lane", "sys_session_get_info", "resume procedure", "Definition of ready", "blocked_on",
+                   "needs_input", "clone the repo", "session id", "open questions"]
+PROMPT_MAX_WORDS = 150
 
 
 def _step(folder) -> str:
@@ -127,8 +131,9 @@ class TestWaveFolder:
         assert not stray, f"validation/ holds only {sorted(VALIDATION_ENTRIES)}, found {stray}"
 
     def test_prompt(self, folder):
-        """prompt.md: one ```text block under '## Prompt' that names this wave and its lane, points to AGENTS.md,
-        asks for the session ids, and says whether the session may deploy."""
+        """prompt.md: one ```text block under '## Prompt' with only this wave's instructions - the wave, the repo,
+        AGENTS.md, the Mode line, whether it may deploy, and notes about its jobs. Rules that AGENTS.md and the
+        conventions already give (lane, session ids, resume, phases) are not repeated."""
         path = folder / PROMPT
         assert path.is_file(), f"{folder.name}/{PROMPT} missing (conventions, Wave folder)"
         text = path.read_text()
@@ -139,13 +144,16 @@ class TestWaveFolder:
         prompt, wave = blocks[0], folder.name
         needed = {
             wave: "the wave id",
-            f"--var lane={wave}": "its dev lane",
             "AGENTS.md": "the agent instructions",
             "github.com/aaronpan811127/talend_migration": "the repo URL",
-            "sys_session_get_info": "recording the session ids at hand-over",
         }
         missing = [f"{k} ({why})" for k, why in needed.items() if k not in prompt]
         assert not missing, f"prompt must mention {missing}"
+        copied = [p for p in PROMPT_NOT_HERE if p.lower() in prompt.lower()]
+        assert not copied, (f"prompt repeats rules from AGENTS.md / the conventions: {copied} - keep only this "
+                            f"wave's instructions (conventions, Wave folder)")
+        words = len(prompt.split())
+        assert words <= PROMPT_MAX_WORDS, f"prompt has {words} words (max {PROMPT_MAX_WORDS}) - only this wave's instructions belong there"
         others = sorted(set(re.findall(r"\bwave_\d{2}\b", prompt)) - {wave})
         assert not others, f"prompt mentions other waves {others} - copied from another wave?"
         assert re.search(r"(?i)\bdon'?t deploy\b|\bmay deploy\b", prompt), \
