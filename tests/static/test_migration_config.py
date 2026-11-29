@@ -7,7 +7,7 @@ import pytest
 
 from project import (
     CHECKPOINT, COMPONENTS, JOBS_CSV, JOBS_CSV_FIELDS, LEARNINGS, MIGRATION, PREPARATION_STEPS, PROGRESS_FILES, PROMPT,
-    SECRET_RX, SIGN_OFF, SPEC, phase, VALIDATION_YML, WAVE_RX, WAVE_SUBDIRS,
+    SECRET_RX, SIGN_OFF, SPEC, phase, DECISIONS, DECISION_FILES, OPEN_QUESTIONS, VALIDATION_YML, WAVE_RX, WAVE_SUBDIRS,
     all_job_keys, inventory_rows, job_files, job_wave, load_yaml, wave_dirs, warn,
 )
 
@@ -19,11 +19,22 @@ def _step(folder) -> str:
     return str(load_yaml(path).get("step")) if path.is_file() else "setup"
 
 
-def _decision_rows(spec_text) -> list:
-    """Rows of the spec's ## Decisions table as [date, decision, why, decided_by] (header and separator skipped)."""
-    m = re.search(r"^## Decisions\s*$(.*?)(?=^## |\Z)", spec_text, flags=re.M | re.S)
-    rows = [l.strip() for l in (m.group(1) if m else "").splitlines() if l.strip().startswith("|")][2:]
-    return [cells for cells in ([c.strip() for c in r.strip("|").split("|")] for r in rows) if len(cells) == 4]
+def _table_rows(text) -> list:
+    """Raw lines of the decisions table (header first)."""
+    return [l.strip() for l in text.splitlines() if l.strip().startswith("|")]
+
+
+def _decision_rows(text) -> list:
+    """Rows of decisions/decisions.md as [date, decision, why, decided_by] (header and separator skipped)."""
+    return [cells for cells in ([c.strip() for c in r.strip("|").split("|")] for r in _table_rows(text)[2:]) if len(cells) == 4]
+
+
+def _open_questions(text) -> list:
+    """The bullets of decisions/open_questions.md (or a bare 'None'), without headings, intro text and comments."""
+    body = re.sub(r"<!--.*?-->", "", text, flags=re.S)
+    items = [l.strip()[2:].strip() for l in body.splitlines() if l.strip().startswith(("* ", "- "))]
+    bare = [l.strip() for l in body.splitlines() if l.strip().rstrip(".") == "None"]
+    return items or [b.rstrip(".") for b in bare]
 
 
 LEARNING_RX = re.compile(r"^## (\d{4}-\d{2}-\d{2}) \S", flags=re.M)
@@ -103,11 +114,13 @@ def test_migration_folder_only_holds_waves():
 @pytest.mark.parametrize("folder", WAVE_DIRS, ids=lambda p: p.name)
 class TestWaveFolder:
     def test_layout(self, folder):
-        """spec.md, prompt.md plus inputs/, progress/, validation/, scripts/, learnings/ - nothing else at the wave root."""
+        """spec.md, prompt.md plus decisions/, inputs/, progress/, validation/, scripts/, learnings/ - nothing else at the wave root."""
         missing = [d for d in WAVE_SUBDIRS if not (folder / d).is_dir()] + [f for f in (SPEC, PROMPT) if not (folder / f).is_file()]
         assert not missing, f"{folder.name} is missing {missing} (conventions, Wave folder)"
         extra = sorted(p.name for p in folder.iterdir() if p.name not in {SPEC, PROMPT, *WAVE_SUBDIRS})
         assert not extra, f"{folder.name}: move {extra} into one of {list(WAVE_SUBDIRS)}"
+        stray = sorted(p.name for p in (folder / "decisions").iterdir() if p.name not in DECISION_FILES)
+        assert not stray, f"decisions/ holds only {sorted(DECISION_FILES)}, found {stray}"
         stray = sorted(p.name for p in (folder / "progress").iterdir() if p.name not in PROGRESS_FILES)
         assert not stray, f"progress/ holds only {sorted(PROGRESS_FILES)}, found {stray}"
         stray = sorted(p.name for p in (folder / "validation").iterdir() if p.name not in VALIDATION_ENTRIES)
@@ -152,15 +165,14 @@ class TestWaveFolder:
         step = _step(folder)
         if step in PREPARATION_STEPS:
             pytest.skip(f"Phase 1 (step {step}) - the gate is checked at step ready")
-        spec = (folder / SPEC).read_text()
+        decisions = (folder / DECISIONS).read_text() if (folder / DECISIONS).is_file() else ""
         problems = []
-        signed = [r for r in _decision_rows(spec) if r[1].lower().startswith(SIGN_OFF.lower()) and "@" in r[3]]
+        signed = [r for r in _decision_rows(decisions) if r[1].lower().startswith(SIGN_OFF.lower()) and "@" in r[3]]
         if not signed:
-            problems.append(f"## Decisions needs the sign-off row '{SIGN_OFF}', decided by a person (email)")
-        oq = re.search(r"^## Open questions\s*$(.*?)(?=^## |\Z)", spec, flags=re.M | re.S)
-        lines = [l.strip(" *-") for l in re.sub(r"<!--.*?-->", "", oq.group(1), flags=re.S).splitlines() if l.strip()] if oq else None
-        if lines != ["None"] and lines != ["None."]:
-            problems.append(f"spec.md '## Open questions' must say None once the wave is ready, found {lines}")
+            problems.append(f"{DECISIONS} needs the sign-off row '{SIGN_OFF}', decided by a person (email)")
+        oq = _open_questions((folder / OPEN_QUESTIONS).read_text()) if (folder / OPEN_QUESTIONS).is_file() else None
+        if oq != ["None"]:
+            problems.append(f"{OPEN_QUESTIONS} must say None once the wave is ready, found {oq}")
         if step == "ready":
             comps = (load_yaml(folder / COMPONENTS).get("components") or []) if (folder / COMPONENTS).is_file() else []
             if not comps:
@@ -194,15 +206,17 @@ class TestWaveFolder:
         assert not problems, problems
         assert dates == sorted(dates), "learnings must be oldest first (append new entries at the end)"
 
-    def test_spec_decisions(self, folder):
-        """spec.md has a `## Decisions` table: | Date | Decision | Why | Decided by |, valid dates, oldest first."""
-        spec = folder / "spec.md"
-        if not spec.is_file():
-            pytest.skip("spec.md missing (reported by test_spec_exists)")
-        text = spec.read_text()
-        m = re.search(r"^## Decisions\s*$(.*?)(?=^## |\Z)", text, flags=re.M | re.S)
-        assert m, "spec.md needs a '## Decisions' section (conventions, Decisions)"
-        rows = [l.strip() for l in m.group(1).splitlines() if l.strip().startswith("|")]
+    def test_open_questions(self, folder):
+        """decisions/open_questions.md lists questions as bullets, or says None."""
+        path = folder / OPEN_QUESTIONS
+        assert path.is_file(), f"{folder.name}/{OPEN_QUESTIONS} missing (conventions, Wave folder)"
+        assert _open_questions(path.read_text()), f"{OPEN_QUESTIONS}: list each open question as a bullet, or write None"
+
+    def test_decisions_log(self, folder):
+        """decisions/decisions.md: table | Date | Decision | Why | Decided by |, valid dates, oldest first."""
+        path = folder / DECISIONS
+        assert path.is_file(), f"{folder.name}/{DECISIONS} missing (conventions, Decisions)"
+        rows = _table_rows(path.read_text())
         header = [c.strip() for c in rows[0].strip("|").split("|")] if rows else []
         assert header == ["Date", "Decision", "Why", "Decided by"], \
             f"Decisions table header must be | Date | Decision | Why | Decided by |, got {header}"
@@ -227,6 +241,8 @@ class TestWaveFolder:
             "spec.md needs '## Why these jobs are one wave' (the grouping rule: pattern, dependencies, ...)"
         assert not re.search(r"^Status:", text, flags=re.M), \
             "spec.md has no Status line - status lives in progress/jobs.csv and progress/checkpoint.yml"
+        moved = re.findall(r"^## (Decisions|Open questions)\s*$", text, flags=re.M)
+        assert not moved, f"spec.md has {moved} - those live in decisions/decisions.md and decisions/open_questions.md"
         if "TODO" in text:
             warn(f"{folder.name}/spec.md still contains TODO")
 
