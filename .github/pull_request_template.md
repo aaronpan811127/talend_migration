@@ -28,9 +28,11 @@
 
 <!-- Migration PR: totals over the wave's `sessions` in progress/checkpoint.yml (conventions, Cost and performance), plus dev run durations from validation/results.md. Write "unknown" where values are null. -->
 
-| Sessions | Duration (min) | Input tokens | Output tokens | Cost (USD) |
-| --- | --- | --- | --- | --- |
-| | | | | |
+| Sessions | Duration (min) | Input tokens | Cache read tokens | Cache hit % | Output tokens | Cost (USD) |
+| --- | --- | --- | --- | --- | --- | --- |
+| | | | | | | |
+
+<!-- Cache hit % = cache_read_input_tokens / (input_tokens + cache_read_input_tokens + cache_creation_input_tokens), summed over the sessions. -->
 
 * Components by `converted_by`: operator <n>, script <n>, llm <n>
 * Dev run durations (vs Talend, if known):
