@@ -16,6 +16,10 @@
 
 <!-- Every needs_input / deferred component from migration/wave_NN/progress/components.yml, with its reason. "None" if none. -->
 
+## Toolkit changes
+
+<!-- Migration PR: list the checkpoint's toolkit.changes (path, why, revalidated) and toolkit.base. Reviewer (platform owner): check no acceptance criteria or shared defaults changed (conventions, Branch-local toolkit), and that validation.yml changes after the gate have a person's decision. "None" if none. -->
+
 ## Checks
 
 - [ ] `pytest tests/static tests/waves/wave_NN` passes (paste the summary line)

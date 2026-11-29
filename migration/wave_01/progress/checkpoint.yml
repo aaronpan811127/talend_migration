@@ -18,6 +18,10 @@ next:
   - Close the needs_input components below with the Snowflake owner, and decisions/open_questions.md; then go through the Definition of ready and the gate
 attempts: 0             # consecutive Phase 2 sessions without progress (conventions, Retry limit)
 max_attempts: 3         # the wave's retry limit
+toolkit:                # the effective toolkit (conventions, Branch-local toolkit)
+  base: 8ff7c83         # main's toolkit commit this wave adopted
+  adopted_at: 2026-11-29T04:29Z
+  changes: []           # branch-local toolkit changes: path, commit, by, at, why, revalidated
 blocked_on:
   - tSnowflakeOutputBulkExec_1
   - tSnowflakeRow_1
