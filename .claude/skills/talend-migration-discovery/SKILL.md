@@ -7,17 +7,17 @@ description: Discover a Talend estate before any wave starts - inventory every j
 
 The estate-level phase that comes before any wave. It answers: which jobs exist (and which exact version), how complex each is, what depends on what, and which jobs migrate together in which order. Its output, `migration/discovery/`, is the contract the waves start from - format and rules in [references/discovery-contract.md](references/discovery-contract.md). **Always read it.**
 
-This is not a wave's Phase 1. A wave's Phase 1 prepares one wave in depth; discovery plans all of them. The waves' rules - Git, ownership, decisions, hand-over - are in [conventions.md](../talend-wave-migration/references/conventions.md) (with a skill loader, read `references/conventions.md` from the `talend-wave-migration` skill); they apply here too.
-
 Principles:
 
-* **Deterministic first** ([conventions, Deterministic first](../talend-wave-migration/references/conventions.md#deterministic-first)): the Lakebridge Analyzer and the scripts below produce the inventory, the observed and derived dependencies and a draft plan; you add only what they can't see, and mark it `inferred`.
+* **Deterministic first:** the Lakebridge Analyzer and the scripts below produce the inventory, the observed and derived dependencies and a draft plan; you add only what they can't see, and mark it `inferred`. The same export always gives the same files.
 * **Evidence, not summaries:** every job carries the `sha256` of the file it was read from; every dependency says where it came from; every unknown goes in `risks.md` or `decisions/open_questions.md`, never into a silent assumption.
 * **Interactive with a person:** discovery decides scope and order for the whole migration. Ask about anything the export can't settle (schedules, retired jobs, shared tables), record each answer in `decisions/decisions.md`, and let a person approve the plan.
 
 ## Scripts
 
-In `scripts/` (rules: [Reusable scripts](../talend-wave-migration/references/conventions.md#reusable-scripts)). Run from the repo root with `python .claude/skills/talend-migration-discovery/scripts/<name>.py --help`; check their output like your own work.
+In `scripts/`. Run from the repo root with `python .claude/skills/talend-migration-discovery/scripts/<name>.py --help`; check their output like your own work.
+
+Changing a script: keep it deterministic (no randomness, timestamps or LLM calls in what it writes), keep its docstring `Usage:` and `--help` accurate, update its unit test in `tests/unit/scripts/test_<name>.py` and run it, and say in the PR what changed and why.
 
 | Script | What it does | When to use it |
 | --- | --- | --- |
@@ -27,7 +27,7 @@ In `scripts/` (rules: [Reusable scripts](../talend-wave-migration/references/con
 
 ## Step 0 - Locate and branch
 
-* `<root>` = the folder three levels above this skill (`<root>/.claude/skills/talend-migration-discovery`). Discovery files are shared: work on a `shared/discovery/<UTC YYYYMMDD-HHMM>` branch with its own PR ([Branches](../talend-wave-migration/references/conventions.md#branches)). Genie Code: ask before creating the branch, committing or pushing.
+* `<root>` = the folder three levels above this skill (`<root>/.claude/skills/talend-migration-discovery`). Discovery files are shared: work on a branch `shared/discovery/<UTC YYYYMMDD-HHMM>` created from `origin/main`, and deliver it as its own PR to `main` - never commit to `main`, never force-push. Genie Code: ask before creating the branch, committing or pushing.
 * If `migration/discovery/` exists, read it first: `decisions/`, `risks.md`, `wave_plan.yml` status. An approved plan is changed only on purpose - every change makes it `proposed` again (contract rule 5).
 
 ## Step 1 - Get the export
@@ -39,7 +39,7 @@ In `scripts/` (rules: [Reusable scripts](../talend-wave-migration/references/con
 
 * `python .claude/skills/talend-migration-discovery/scripts/inventory_talend.py --export-dir <export> --out-dir migration/discovery` (try `--dry-run` first).
 * Read its warnings: zip files not scanned, unreadable files, child jobs missing from the export (export again with dependencies, or record them as external in `risks.md`).
-* Check a few jobs by opening their `.item` files: are the components, child jobs and tables right? The parser was checked on a synthetic export only - record anything it misses in `decisions/decisions.md` (with the Talend version) and fix the script as a toolkit change.
+* Check a few jobs by opening their `.item` files: are the components, child jobs and tables right? The parser was checked on a synthetic export only - record anything it misses in `decisions/decisions.md` (with the Talend version) and fix the script (see Scripts).
 
 ## Step 3 - Complexity (Lakebridge Analyzer)
 
@@ -62,7 +62,7 @@ Also write `risks.md`: undocumented logic, tJava code, external calls, ordering 
 ## Step 5 - Draft and refine the wave plan
 
 * `python .claude/skills/talend-migration-discovery/scripts/propose_waves.py --discovery-dir migration/discovery` drafts `wave_plan.yml` (status `proposed`).
-* Refine it with the person: move jobs between waves, rename the `grouping` in plain words (it becomes each wave's "Why these jobs are one wave"), add `excluded` jobs, order early waves by business value or risk. Record each choice in `decisions/decisions.md`.
+* Refine it with the person: move jobs between waves, rename the `grouping` in plain words (each wave carries it as the reason its jobs belong together), add `excluded` jobs, order early waves by business value or risk. Record each choice in `decisions/decisions.md`.
 * After every edit run `check_wave_plan.py` and fix every problem - in particular a dependency that a wave doesn't `depends_on`.
 
 ## Step 6 - Approval
@@ -74,7 +74,7 @@ Also write `risks.md`: undocumented logic, tJava code, external calls, ordering 
 ## Step 7 - Starting waves
 
 * `python .claude/skills/talend-migration-discovery/scripts/check_wave_plan.py --ready` lists waves that may start: the plan is approved, the wave has no folder yet, and every wave in its `depends_on` is done.
-* Start a ready wave with the `talend-wave-migration` skill (Step 2 creates its folder and `progress/jobs.csv` from the wave's plan entry), or let a thin controller do the same ([contract, Starting waves](references/discovery-contract.md#starting-waves-controller-contract)).
+* Hand a ready wave to the wave migration skill ("migrate wave_NN"), which creates the wave from its plan entry - or let a thin controller start it ([contract, Starting waves](references/discovery-contract.md#starting-waves-controller-contract)). Discovery's work ends with the approved plan.
 * Later changes to the plan (a job moved, a wave split) go through the same steps: edit, check, approve again.
 
 ## Do not

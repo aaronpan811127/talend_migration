@@ -7,8 +7,6 @@ The migration runs in two stages:
 1. **Discovery** (once, for the whole estate): inventory every Talend job, score its complexity, map dependencies, and approve a **wave plan** - a DAG of waves.
 2. **Waves** (`wave_NN`, one at a time per owner, in parallel across owners): each wave is a set of jobs migrated together and delivered as one PR. A wave first runs an interactive preparation phase with a person, then converts its jobs autonomously.
 
-How the work is done - phases, Git, hand-over, Snowflake rules, review - is in the skills; their rules are in [conventions.md](.claude/skills/talend-wave-migration/references/conventions.md). This README only says what's where and how to start.
-
 ## Layout
 
 ```
@@ -33,8 +31,6 @@ talend_migration/
 └── pytest.ini, requirements-dev.txt   # test configuration and local test dependencies
 ```
 
-The package is named `operators` rather than `operator` so it doesn't shadow Python's built-in module.
-
 ## Current state
 
 * **Discovery hasn't run yet** - there is no `migration/discovery/`; the Talend export is still to come.
@@ -47,7 +43,9 @@ The package is named `operators` rather than `operator` so it doesn't shadow Pyt
 2. **Discovery:** ask Genie Code or a coding agent to "discover the Talend estate". The `talend-migration-discovery` skill inventories the export, scores complexity with the Lakebridge Analyzer, maps dependencies with you, and drafts the wave plan in `migration/discovery/` for a person to approve.
 3. **Waves:** start a wave the approved plan marks ready (`python .claude/skills/talend-migration-discovery/scripts/check_wave_plan.py --ready`), then ask for "migrate wave_NN":
    * **In Genie Code:** clone the repo into your own Git folder ([Working copy](.claude/skills/talend-wave-migration/references/conventions.md#working-copy)), add the skills (Customizations > Skills > New > Add from workspace folder, pick `<your clone>/.claude/skills`), then ask Genie Code to "migrate wave_NN".
-   * **With a coding agent** (Omnigent, Claude Code, Codex, ...): start a session in a clone of the repo and ask it to "migrate wave_NN". The agent follows `AGENTS.md`; the skills take the phase from the wave's `progress/checkpoint.yml` and the wave's own instructions from `migration/wave_NN/prompt.md`. To continue an earlier session, see [Resuming a previous session](.claude/skills/talend-wave-migration/references/conventions.md#resuming-a-previous-session).
+   * **With a coding agent** (Omnigent, Claude Code, Codex, ...): start a session in a clone of the repo and ask it to "migrate wave_NN". The agent follows `AGENTS.md`; the skills take the phase from the wave's `progress/checkpoint.yml` and the wave's own instructions from `migration/wave_NN/prompt.md`.
+
+   **Continuing a wave** works the same in both: every session - Genie Code or coding agent - starts with the resume procedure ([Resuming and handing over](.claude/skills/talend-wave-migration/references/conventions.md#resuming-and-handing-over)). The repo carries the state, so a fresh session picks up where the last one handed over. Optionally, a coding-agent session can continue the previous conversation instead (`omnigent run --fork`, or `claude --resume` on the same host - [Resuming a previous session](.claude/skills/talend-wave-migration/references/conventions.md#resuming-a-previous-session)); Genie Code sessions record no session id, so they always start fresh.
 
    The migration skill sets up a new wave's files from `wave_01` and the wave's plan entry. Each wave starts with an interactive preparation phase before it runs on its own ([Phases](.claude/skills/talend-wave-migration/references/conventions.md#phases)).
 
