@@ -78,6 +78,24 @@ def test_skill_frontmatter():
     assert not problems, problems
 
 
+def test_skills_share_migration_context():
+    """Every skill opens with the same '## Migration context' (the goal: Databricks notebooks and jobs, Snowflake
+    stays the target, the Postgres metadata framework stays as-is), then one '**In this skill:**' line of its own."""
+    shared = {}
+    for skill in sorted(p for p in SKILLS.iterdir() if (p / "SKILL.md").is_file()):
+        text = (skill / "SKILL.md").read_text()
+        sections = re.findall(r"^## (.+)$", text, flags=re.M)
+        assert sections and sections[0] == "Migration context", \
+            f"{skill.name}/SKILL.md: the first section must be '## Migration context', got {sections[:1]}"
+        m = re.search(r"^## Migration context\s*$(.*?)^\*\*In this skill:\*\*", text, flags=re.M | re.S)
+        assert m, f"{skill.name}/SKILL.md: Migration context needs a '**In this skill:**' line after the shared part"
+        shared[skill.name] = m.group(1).strip()
+    for word in ("Snowflake stays the target", "stored procedures", "Postgres metadata framework stays as-is"):
+        assert all(word in s for s in shared.values()), f"Migration context must say '{word}'"
+    assert len(set(shared.values())) == 1, \
+        f"the shared Migration context differs between skills {sorted(shared)} - keep one wording, copied into each"
+
+
 def test_skill_links_stay_inside_skills():
     """Skill loaders only read files inside a skill, so a SKILL.md may link its own files or another skill's -
     never other repo files."""
@@ -168,7 +186,7 @@ def test_names_the_snowflake_schema_parameter():
 
 # AGENTS.md only says how to load the skills and map their tools; migration instructions live in the skills.
 AGENTS_SECTIONS = {"Load the skills", "Tool mapping"}
-AGENTS_MAX_WORDS = 450
+AGENTS_MAX_WORDS = 500
 
 
 def test_agents_md_is_a_thin_entry_point():

@@ -321,6 +321,11 @@ Wave-specific parameters: snake_case versions of the Talend context variable nam
 * Each shadow schema must exist before its first dev run: ask the Snowflake admin to create them (one per developer and lane in use), or to grant CREATE SCHEMA on the dev database.
 * Stored procedures: each shadow schema needs its own copy of every procedure the wave calls, and that copy must use unqualified table names or `CURRENT_SCHEMA()` - a body that hard-codes `ETL.` still writes shared tables. Until the Snowflake owner confirms this, keep the component `needs_input` in `components.yml`. In prod, set `snowflake_schema` to the schema the procedures live in.
 
+## Postgres metadata framework in dev
+
+* The existing Postgres metadata framework stays as-is: converted jobs read and write it exactly as the Talend jobs do ([component-mapping](component-mapping.md)).
+* Dev runs use the Postgres instance agreed for dev, never the production one. Record which instance and secret scope in the wave's `decisions/decisions.md` in Phase 1; until it is recorded, the Definition of ready doesn't hold for a wave that touches the framework, and no session deploys it.
+
 ## Inventory (`migration/wave_NN/progress/jobs.csv`)
 
 One file per wave, owned by the wave owner, with columns `talend_job,job_key,owner,status,notes` (the wave is the folder). Create the wave folder ([Wave folder](#wave-folder)) with a header-only `progress/jobs.csv` when a wave is claimed. Rules: `job_key` starts with the folder's wave id; `talend_job` and `job_key` are unique across all waves; every job YAML is listed in its own wave's file. For a project-wide view, read all of them with `inventory_rows()` in `tests/project.py`.
