@@ -11,7 +11,7 @@ What the discovery phase produces, in `migration/discovery/`. These files are th
 | `wave_plan.yml` | the wave DAG: waves, their jobs, grouping rule and `depends_on`; approval | `scripts/propose_waves.py` drafts it; refined with a person; approved by a person |
 | `lakebridge/` | the raw Lakebridge Analyzer report (`.json`, and `.xlsx` if small enough to commit) | `databricks labs lakebridge analyze` |
 | `risks.md` | semantic risk register: undocumented logic, tJava code, external calls, ordering assumptions, side effects | agent and people |
-| `decisions/decisions.md`, `decisions/open_questions.md` | the same format as a wave's `decisions/` (table; bullets or `None`) | agent and people |
+| `decisions/decisions.md`, `decisions/open_questions.md` | decisions: a table `\| Date \| Decision \| Why \| Decided by \|`, one row each, newest last; open questions: one bullet each, or `None` | agent and people |
 
 The Talend export itself (unzipped `.item` / `.properties` files) usually stays out of Git - keep it in a Unity Catalog volume and record its location in `inventory.yml`. Waves later copy the exports of their own jobs into `migration/wave_NN/inputs/`.
 
@@ -82,10 +82,10 @@ Rules:
 3. Every dependency is respected: for an edge `job -> on`, both jobs are in the same wave, or the wave of `on` is reachable from the wave of `job` through `depends_on`. Edges whose `on` isn't in the inventory are an error (an external dependency is recorded in `risks.md`).
 4. `approved` needs `approved_by` (email), `approved_at`, `approved_commit`, every derived and inferred edge confirmed, every job's `complexity` filled, and `decisions/open_questions.md` saying `None`.
 5. An approval is bound to its commit: if `inventory.yml`, `dependencies.yml` or the waves/excluded part of `wave_plan.yml` changed after `approved_commit`, the approval is stale - set `status: proposed` and approve again.
-6. Once the plan is approved, each `migration/wave_NN/` that exists matches its plan entry: its `progress/jobs.csv` lists exactly the plan's jobs. A wave not in the plan is a warning (for example the reference `wave_01`).
+6. Once the plan is approved, each `migration/wave_NN/` that exists matches its plan entry: its `progress/jobs.csv` lists exactly the plan's jobs. A wave not in the plan is a warning (for example a reference wave created before the plan).
 
 ## Starting waves (controller contract)
 
-A wave may start - its folder created from `wave_01`'s template, as in the migration skill's Step 2 - when the plan is `approved` and every wave in its `depends_on` is done (all its jobs `done` in `progress/jobs.csv`). Conversion may start earlier against a frozen upstream when a person records that decision; final acceptance still waits for upstream.
+A wave may start - the wave migration skill creates its folder and `progress/jobs.csv` from its plan entry - when the plan is `approved` and every wave in its `depends_on` is done (all its jobs `done` in `progress/jobs.csv`). Conversion may start earlier against a frozen upstream when a person records that decision; final acceptance still waits for upstream.
 
-`python .claude/skills/talend-migration-discovery/scripts/check_wave_plan.py --ready` lists the waves that may start now. A thin controller only needs to: read the approved plan, call this rule, create each ready wave's folder and `jobs.csv` from its plan entry, and start a session with the wave's `prompt.md`. Everything else stays in the wave folder.
+`python .claude/skills/talend-migration-discovery/scripts/check_wave_plan.py --ready` lists the waves that may start now. A thin controller only needs to: read the approved plan, call this rule, and start a session for each ready wave ("migrate wave_NN") - the wave migration skill creates the wave from its plan entry. Everything else stays in the wave folder.
