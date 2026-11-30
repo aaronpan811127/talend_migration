@@ -5,6 +5,15 @@ description: Validate a migrated wave (a set of Talend jobs migrated together) i
 
 # Talend migration validation
 
+## Migration context
+
+This Declarative Automation Bundle migrates Talend jobs to Databricks notebooks and jobs as a **lift-and-shift**: the same behaviour, sources and targets - no refactoring or redesign. What stays as it is:
+
+* **Snowflake stays the target.** Converted jobs write the same Snowflake tables and call the same Snowflake stored procedures as the Talend jobs.
+* **The Postgres metadata framework stays as-is.** Whatever the Talend jobs read and write in the existing Postgres metadata framework (job control, parameters, audit, ...) keeps working unchanged: converted jobs read and write it the same way, and nobody migrates, replaces or redesigns it. Dev runs use the Postgres instance agreed for dev, never the production one.
+
+**In this skill:** reconcile the Snowflake targets (tables, and what the stored procedures produce) against the Talend runs, and check that a dev run writes the same Postgres metadata rows (status, audit, ...) as the Talend run - in the dev instance, without changing the framework.
+
 Validates one wave (`wave_NN`) converted with the `talend-wave-migration` skill. Read [conventions.md](../talend-wave-migration/references/conventions.md) first - the single source of the rules (ownership, Git, checkpoint, Snowflake in dev, review checklist, definition of done). It belongs to the `talend-wave-migration` skill: with a skill loader (Omnigent `read_skill_file`), read `references/conventions.md` **from that skill**, not via the `../` path, which loaders refuse. This skill adds only the validation steps.
 
 `<root>` = the folder three levels above this skill (`<root>/.claude/skills/talend-migration-validation`).

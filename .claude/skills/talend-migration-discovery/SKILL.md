@@ -5,6 +5,15 @@ description: Discover a Talend estate before any wave starts - inventory every j
 
 # Talend migration discovery
 
+## Migration context
+
+This Declarative Automation Bundle migrates Talend jobs to Databricks notebooks and jobs as a **lift-and-shift**: the same behaviour, sources and targets - no refactoring or redesign. What stays as it is:
+
+* **Snowflake stays the target.** Converted jobs write the same Snowflake tables and call the same Snowflake stored procedures as the Talend jobs.
+* **The Postgres metadata framework stays as-is.** Whatever the Talend jobs read and write in the existing Postgres metadata framework (job control, parameters, audit, ...) keeps working unchanged: converted jobs read and write it the same way, and nobody migrates, replaces or redesigns it. Dev runs use the Postgres instance agreed for dev, never the production one.
+
+**In this skill:** record each job's Snowflake tables and stored procedures and its use of the Postgres metadata framework, separately from its data flow. Many jobs share the same metadata tables, so a derived dependency through them is usually not a real one - confirm or remove it with the person. A Snowflake stored procedure shared by several jobs is a dependency to check.
+
 The estate-level phase that comes before any wave. It answers: which jobs exist (and which exact version), how complex each is, what depends on what, and which jobs migrate together in which order. Its output, `migration/discovery/`, is the contract the waves start from - format and rules in [references/discovery-contract.md](references/discovery-contract.md). **Always read it.**
 
 Principles:

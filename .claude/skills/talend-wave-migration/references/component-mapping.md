@@ -4,6 +4,8 @@ Starting guidance for converting by hand; reusable scripts in the skill's `scrip
 
 ## Components
 
+Lift-and-shift: each row reproduces the Talend behaviour on the same sources and targets - don't refactor or redesign. Snowflake stays the target (stored procedures are called, never reimplemented), and the Postgres metadata framework is read and written exactly as the Talend job does.
+
 | Talend component(s) | Databricks equivalent |
 | --- | --- |
 | tFileInputDelimited, tFileInputExcel, tFileInputJSON, tFileInputXML, tFileInputParquet, tFileInputPositional | `read_files(spark, path, fmt=...)` (csv/excel/json/xml/parquet/text) |
@@ -13,6 +15,7 @@ Starting guidance for converting by hand; reusable scripts in the skill's `scrip
 | tFileList, tFileExist | `dbutils.fs.ls` |
 | tDBInput, tMysqlInput, tOracleInput, tMSSqlInput, tPostgresqlInput | `read_jdbc(spark, JdbcConfig.from_secrets(...), query=...)` (or Lakehouse Federation) |
 | tDBOutput, tMysqlOutput, tOracleOutput, tMSSqlOutput, tPostgresqlOutput | `write_jdbc(df, cfg, table, mode)` |
+| tPostgresqlInput / tPostgresqlOutput on the **Postgres metadata framework** (job control, parameters, audit, ...) | `read_jdbc` / `write_jdbc` against the same tables, with the same columns and values, at the same point in the flow - never redirect them to another store ([Postgres metadata framework in dev](conventions.md#postgres-metadata-framework-in-dev)) |
 | tDBRow, tOracleRow, tMSSqlRow (DML/DDL) | MANUAL - needs a Python DB driver operator (shared change) |
 | tSnowflakeConnection, tSnowflakeClose, tSnowflakeCommit, tSnowflakeRollback | `SnowflakeConfig.from_secrets(dbutils, scope)`; open/close handled by `SnowflakeClient` |
 | tSnowflakeInput | `read_snowflake(spark, sf_cfg, table=... or query=...)` |
