@@ -1,6 +1,6 @@
 ---
 name: talend-migration-discovery
-description: Discover a Talend estate before any wave starts - inventory every job from the Talend export, score complexity with the Lakebridge Analyzer, map job-to-job dependencies with provenance, and produce an approved wave plan (a DAG of waves) that a person or thin controller uses to start waves. Read when the user asks to discover, assess, inventory, scope or plan a Talend migration, or to create or change the wave plan.
+description: Discover a Talend estate before any wave starts - inventory every job from the Talend export, score complexity with the Lakebridge Analyzer, map job-to-job dependencies with provenance, and produce an approved wave plan (a DAG of waves) that a person or the orchestration skill uses to start waves. Read when the user asks to discover, assess, inventory, scope or plan a Talend migration, or to create or change the wave plan.
 ---
 
 # Talend migration discovery
@@ -83,7 +83,7 @@ Also write `risks.md`: undocumented logic, tJava code, external calls, ordering 
 ## Step 7 - Starting waves
 
 * `python .claude/skills/talend-migration-discovery/scripts/check_wave_plan.py --ready` lists waves that may start: the plan is approved, the wave has no folder yet, and every wave in its `depends_on` is done.
-* Hand a ready wave to the wave migration skill ("migrate wave_NN"), which creates the wave from its plan entry - or let a thin controller start it ([contract, Starting waves](references/discovery-contract.md#starting-waves-controller-contract)). Discovery's work ends with the approved plan.
+* Hand a ready wave to the wave migration skill ("migrate wave_NN"), which creates the wave from its plan entry - or let the orchestration skill start and monitor it ([contract, Starting waves](references/discovery-contract.md#starting-waves-controller-contract)). Discovery's work ends with the approved plan.
 * Later changes to the plan (a job moved, a wave split) go through the same steps: edit, check, approve again.
 
 ## Do not

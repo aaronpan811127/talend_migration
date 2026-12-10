@@ -11,6 +11,7 @@ Each task has its own skill in `.claude/skills/`; ask for the task and the agent
 * **Discover, assess, inventory or plan** the migration, or change the wave plan - "discover the Talend estate": `talend-migration-discovery`. Do this first.
 * **Migrate a wave** - "migrate wave_NN", for a wave the approved plan marks ready: `talend-wave-migration`.
 * **Validate a wave** - "validate wave_NN": `talend-migration-validation`.
+* **Run the waves** - "orchestrate the waves", in an Omnigent session: `talend-migration-orchestration`. Starts a session for each wave that can run on its own, tells people what needs them, and repeats until every wave is done.
 
 ## Start a session
 

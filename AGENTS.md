@@ -13,6 +13,7 @@ Load the skill for the task you were given; it tells you what to read next.
 * **Discover, assess, inventory or plan** the migration, or change the wave plan: `.claude/skills/talend-migration-discovery/SKILL.md`. Its rules are in the skill and its `references/discovery-contract.md`.
 * **Migrate a wave** ("migrate wave_NN"): `.claude/skills/talend-wave-migration/SKILL.md`. Its rules, which every wave session follows, are in [conventions.md](.claude/skills/talend-wave-migration/references/conventions.md).
 * **Validate a wave:** `.claude/skills/talend-migration-validation/SKILL.md`.
+* **Run the waves** (orchestrate, trigger, monitor): `.claude/skills/talend-migration-orchestration/SKILL.md`.
 
 Claude harnesses (Claude Code, Omnigent sessions on a Claude harness) discover these when the session starts in the repo clone: load them by name and read their `references/` files on demand. Other agents read the files at these paths. What you loaded doesn't change when the files do: take in a newer version only at a checkpoint, and read it again then ([Instruction changes](.claude/skills/talend-wave-migration/references/conventions.md#instruction-changes)). In a wave session you may change toolkit files under [Branch-local toolkit](.claude/skills/talend-wave-migration/references/conventions.md#branch-local-toolkit).
 
