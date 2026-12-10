@@ -1,0 +1,73 @@
+# DEMO answer key: what the person decides in discovery for the synthetic estate (demo/README.md, stage 1).
+# tests/unit/demo/test_demo.py applies it to the parsed demo export and checks the plan passes check_wave_plan.
+# 'on' is quoted: unquoted, YAML reads it as the boolean true.
+
+# Derived edges through ETL_AUDIT, the Postgres metadata framework's shared audit table. DailyMaster really
+# checks only FactSalesBuild and CustomersLoad succeeded (its tPostgresqlInput_2 query); the rest are not
+# dependencies - remove them.
+remove_edges:
+  - {job: DailyMaster, 'on': CustomerEnrichment, via: ETL_AUDIT}
+  - {job: DailyMaster, 'on': DailySalesSummary, via: ETL_AUDIT}
+  - {job: DailyMaster, 'on': FactReturnsBuild, via: ETL_AUDIT}
+  - {job: DailyMaster, 'on': InventorySnapshot, via: ETL_AUDIT}
+  - {job: DailyMaster, 'on': OrderLinesLoad, via: ETL_AUDIT}
+  - {job: DailyMaster, 'on': OrdersLoad, via: ETL_AUDIT}
+  - {job: DailyMaster, 'on': ProductsLoad, via: ETL_AUDIT}
+  - {job: DailyMaster, 'on': ReturnsLoad, via: ETL_AUDIT}
+
+# Every other derived edge is real: confirm it.
+confirm_all_other_derived: true
+
+# Tables the Snowflake procedures write are invisible to the parser. From snowflake_ddl/procedures.sql
+# (supplied by the Snowflake owner): add these as inferred edges.
+add_edges:
+  - {job: FactSalesBuild, 'on': OrdersLoad, kind: table, via: ORDERS (SP_LOAD_ORDERS)}
+  - {job: FactSalesBuild, 'on': ProductsLoad, kind: table, via: DIM_PRODUCT (SP_MERGE_PRODUCTS)}
+  - {job: FactSalesBuild, 'on': CustomersLoad, kind: table, via: DIM_CUSTOMER (SP_MERGE_CUSTOMERS)}
+  - {job: FactReturnsBuild, 'on': ReturnsLoad, kind: table, via: RETURNS (SP_LOAD_RETURNS)}
+  - {job: InventorySnapshot, 'on': ProductsLoad, kind: table, via: DIM_PRODUCT (SP_MERGE_PRODUCTS)}
+  - {job: CustomerEnrichment, 'on': CustomersLoad, kind: table, via: DIM_CUSTOMER (SP_MERGE_CUSTOMERS)}
+
+# The demo doesn't run the Lakebridge Analyzer: the person sets complexity.
+complexity:
+  CustomersLoad: LOW
+  ProductsLoad: LOW
+  OrdersLoad: LOW
+  OrderLinesLoad: MEDIUM      # BigDecimal HALF_EVEN rounding
+  ReturnsLoad: LOW
+  FactSalesBuild: MEDIUM
+  FactReturnsBuild: MEDIUM
+  InventorySnapshot: LOW
+  DailySalesSummary: LOW
+  CustomerEnrichment: HIGH    # tJavaRow segment logic
+  DailyMaster: MEDIUM         # tRunJob children, audit check
+  LegacyExport: LOW
+
+plan:
+  waves:
+    - wave: wave_02
+      grouping: "loads: file -> Snowflake stage -> procedure"
+      jobs: [CustomersLoad, ProductsLoad, OrdersLoad, OrderLinesLoad, ReturnsLoad]
+      depends_on: []
+      complexity: MEDIUM
+    - wave: wave_03
+      grouping: "facts built from the loaded Snowflake tables"
+      jobs: [FactSalesBuild, FactReturnsBuild, InventorySnapshot]
+      depends_on: [wave_02]
+      complexity: MEDIUM
+    - wave: wave_04
+      grouping: "daily reporting: DailyMaster and its tRunJob children"
+      jobs: [DailyMaster, DailySalesSummary, CustomerEnrichment]
+      depends_on: [wave_03]
+      complexity: HIGH
+  excluded:
+    - job: LegacyExport
+      reason: retired - its orders CSV export has no consumers (demo)
+
+# Per-wave conversion instructions the owner gives in Phase 1 (they go in migration/wave_NN/prompt.md).
+wave_instructions:
+  all:
+    - "DEMO: there is no Snowflake or Postgres. Snowflake is adf_test_catalog.talend_demo_sf_dev (tables and procedures, called with spark.sql CALL); write it with write_delta / spark.sql instead of the Snowflake operators."
+    - "DEMO: the Postgres metadata framework is adf_test_catalog.talend_demo_pg_dev (etl_job_control, etl_audit); read and write it with spark.table / write_delta instead of read_jdbc / write_jdbc - same tables, columns and values."
+    - "DEMO: source files are in /Volumes/adf_test_catalog/talend_demo_landing/source_files/<entity>/business_date=<date>/; the Talend export and snowflake_ddl/procedures.sql are in /Volumes/adf_test_catalog/talend_demo_landing/talend_export/."
+    - "DEMO: validation compares adf_test_catalog.talend_demo_sf_prod (Talend run, expected) with talend_demo_sf_dev (actual), type table, for 2026-11-23 and 2026-11-24; and pg_prod vs pg_dev etl_audit, ignoring run_ts."

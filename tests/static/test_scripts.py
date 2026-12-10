@@ -13,8 +13,9 @@ import pytest
 from project import MIGRATION, NOTEBOOKS, ROOT, SKILLS, SRC, WAVE_RX, rel, warn
 
 SCRIPT_SUFFIXES = {".py", ".sh"}
-# Code may also live in the operator package, the tests and wave notebooks / helper modules.
-ALLOWED_ROOTS = [SRC, ROOT / "tests", NOTEBOOKS]
+# Code may also live in the operator package, the tests and wave notebooks / helper modules, and the
+# synthetic end-to-end demo (demo/ - its generator and setup, not migration code; tested in tests/unit/demo/).
+ALLOWED_ROOTS = [SRC, ROOT / "tests", NOTEBOOKS, ROOT / "demo"]
 IGNORED_PARTS = {".git", ".databricks", "__pycache__", ".venv", "venv", ".pytest_cache"}
 UNIT_TESTS = ROOT / "tests" / "unit" / "scripts"
 
