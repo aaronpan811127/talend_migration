@@ -1,6 +1,6 @@
 # Discovery contract
 
-What the discovery phase produces, in `migration/discovery/`. These files are the hand-off from discovery to the waves: a person (today) or a thin controller (later) starts waves from an approved `wave_plan.yml`. `scripts/check_wave_plan.py` and `tests/static/test_discovery.py` enforce the rules below.
+What the discovery phase produces, in `migration/discovery/`. These files are the hand-off from discovery to the waves: a person or the orchestration skill (a thin controller) starts waves from an approved `wave_plan.yml`. `scripts/check_wave_plan.py` and `tests/static/test_discovery.py` enforce the rules below.
 
 ## Folder
 
@@ -88,4 +88,4 @@ Rules:
 
 A wave may start - the wave migration skill creates its folder and `progress/jobs.csv` from its plan entry - when the plan is `approved` and every wave in its `depends_on` is done (all its jobs `done` in `progress/jobs.csv`). Conversion may start earlier against a frozen upstream when a person records that decision; final acceptance still waits for upstream.
 
-`python .claude/skills/talend-migration-discovery/scripts/check_wave_plan.py --ready` lists the waves that may start now. A thin controller only needs to: read the approved plan, call this rule, and start a session for each ready wave ("migrate wave_NN") - the wave migration skill creates the wave from its plan entry. Everything else stays in the wave folder.
+`python .claude/skills/talend-migration-discovery/scripts/check_wave_plan.py --ready` lists the waves that may start now. The orchestration skill is that thin controller: it reads the approved plan, applies this rule, and gets each ready wave going - its owner runs the interactive first part with an agent ("migrate wave_NN"; the wave migration skill creates the wave from its plan entry), and the controller starts the wave's autonomous sessions after that and monitors them. Everything else stays in the wave folder.
